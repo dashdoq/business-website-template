@@ -1,40 +1,43 @@
-# Structured Data Audit: amiradecocarpets.be (2026-11-21)
+# Controle gestructureerde data: amiradecocarpets.be (21-11-2026)
 
-## Current implementation (97/100 OK pages have JSON-LD; JSON-LD only, no Microdata/RDFa checked)
-| Page type | Pages | Blocks |
+## Huidige implementatie (97 van 100 werkende pagina's hebben JSON-LD; alleen JSON-LD, Microdata/RDFa niet gecontroleerd)
+| Paginatype | Pagina's | Blokken |
 |---|---|---|
-| Homepage `/` | 1 (+4 other no-schema) | NONE |
-| Category (`/nl/catalog-14/tapijten`) | 22 | 2x BreadcrumbList (duplicate) |
-| Product (`/nl/catalog-14/tapijten/malagha`) | 68 | 3x Product (205 Product blocks total) + 2x BreadcrumbList |
-| Info pages (tapijten-2, kunstgras-3, vloerkleden, amira-deco-carpets, decoratiewinkel, bestellen-en-betalen, algemene-voorwaarden, +1 gallery URL) | 8 | LocalBusiness |
-| Review form `/catalog/c/review/form/ca/14/ar/605` | 1 | Product (should be noindex/ no schema) |
-No truncated/invalid JSON blocks found. @context is https://schema.org everywhere.
+| Homepage `/` | 1 (+4 andere zonder schema) | GEEN |
+| Categorie (`/nl/catalog-14/tapijten`) | 22 | 2x BreadcrumbList (dubbel) |
+| Product (`/nl/catalog-14/tapijten/malagha`) | 68 | 3x Product (205 Product-blokken in totaal) + 2x BreadcrumbList |
+| Infopagina's (tapijten-2, kunstgras-3, vloerkleden, amira-deco-carpets, decoratiewinkel, bestellen-en-betalen, algemene-voorwaarden, +1 galerij-URL) | 8 | LocalBusiness |
+| Reviewformulier `/catalog/c/review/form/ca/14/ar/605` | 1 | Product (zou noindex/geen schema moeten hebben) |
 
-Fully fetched /nl/catalog-14/tapijten/malagha (5 blocks): Product x3 (block 1 offer has NO price/priceCurrency; blocks 3-4 identical with price "35" EUR InStock), BreadcrumbList x2 identical.
+Geen afgekapte of ongeldige JSON-blokken gevonden. @context is overal https://schema.org.
 
-## Validation errors
-**High**
-1. Homepage has no schema; the LocalBusiness block lives on 8 inner pages (@id "https://www.amiradecocarpets.be" is the homepage URL, but it is not emitted there). Entity is not declared where Google expects it.
-2. Product pages emit 3 Product blocks for one product; 1 of 3 (69 of 205 blocks) has Offer without price/priceCurrency, which is a Google Merchant/Product-snippet error ("Missing field price"). Duplicate entities risk conflicting data.
-3. Product `brand` is `{"slogan": ""}`: no @type, no name = invalid object; all 205 blocks.
-4. Product `description` empty in 190/205 blocks.
-**Medium**
-5. Offer lacks `itemCondition`, `priceValidUntil`, `shippingDetails` (OfferShippingDetails), `hasMerchantReturnPolicy`; Product lacks `sku`/`mpn`/`gtin`, `aggregateRating`/`review` (0 found). Shop ships via Mondial Relay (see cookie list) so shippingDetails is warranted; /nl/bestellen-en-betalen holds the terms.
-6. `price` is a string ("35"); acceptable but number-like string preferred without ambiguity; for rugs sold by size, price likely varies by variant (consider AggregateOffer/ProductGroup with variants). Verify 35 is the actual/min price.
-7. Breadcrumb item URLs (`/nl/malagha`, `/nl/tapijten`) differ from the crawled URLs (`/nl/catalog-14/tapijten/malagha`); and Offer url `/nl/malagha`. Confirm canonical target matches; mismatched URLs dilute signals. Breadcrumb uses `item` as object with @id (valid, but string URL form is the documented one). Duplicate BreadcrumbList on every product/category page.
-8. LocalBusiness: generic type (use HomeGoodsStore), no `geo`, no `logo`, `priceRange`, `hasMap`, second phone missing; `openingHours` and `openingHoursSpecification` duplicate each other; Wednesday omitted (site shows closed days hidden; ok but should be stated); single sameAs (a Facebook *group* URL, not a page). `image` is photo-microdata.jpg (verify exists).
-**Low**
-9. Review-form URL carries a Product block; no WebSite, Organization/logo, WebPage/CollectionPage, SearchAction anywhere.
-10. No FAQPage found (none recommended; no Google SERP feature since May 2026).
+/nl/catalog-14/tapijten/malagha volledig opgehaald (5 blokken): Product x3 (bij blok 1 heeft het aanbod GEEN price/priceCurrency; blokken 3-4 zijn identiek met prijs "35" EUR, InStock), BreadcrumbList x2 identiek.
 
-## Missing opportunities
-- Homepage: HomeGoodsStore + WebSite + Organization (below).
-- Dedupe Product/BreadcrumbList emission in Proxi template; fix brand (`{"@type":"Brand","name":"..."}`), supply description, sku.
-- Offer: shippingDetails + hasMerchantReturnPolicy (fill from /nl/bestellen-en-betalen; do not guess terms).
-- Category pages: CollectionPage/ItemList optional.
-- Product reviews: only add AggregateRating if real, visible reviews exist.
+## Validatiefouten
+**Hoog**
+1. De homepage heeft geen schema; het LocalBusiness-blok staat op 8 binnenpagina's (de @id "https://www.amiradecocarpets.be" is de URL van de homepage, maar het blok staat daar niet). De entiteit wordt niet gedeclareerd waar Google ze verwacht.
+2. Productpagina's geven 3 Product-blokken voor één product; 1 van de 3 (69 van 205 blokken) heeft een Offer zonder price/priceCurrency, wat een fout is voor Google Merchant en productfragmenten ("Ontbrekend veld price"). Dubbele entiteiten kunnen tegenstrijdige gegevens opleveren.
+3. Het `brand` van producten is `{"slogan": ""}`: geen @type, geen naam = ongeldig object; in alle 205 blokken.
+4. De `description` van producten is leeg in 190 van de 205 blokken.
 
-## Homepage JSON-LD (facts from footer + existing LocalBusiness; PLACEHOLDERS to fill before use)
+**Gemiddeld**
+5. Offer mist `itemCondition`, `priceValidUntil`, `shippingDetails` (OfferShippingDetails) en `hasMerchantReturnPolicy`; Product mist `sku`/`mpn`/`gtin` en `aggregateRating`/`review` (0 gevonden). De winkel levert via Mondial Relay (zie de cookielijst), dus shippingDetails is gerechtvaardigd; /nl/bestellen-en-betalen hoort de voorwaarden te bevatten.
+6. `price` is een tekst ("35"); aanvaardbaar, maar een getal zonder dubbelzinnigheid is beter. Bij tapijten die per maat verkocht worden, verschilt de prijs waarschijnlijk per variant (overweeg AggregateOffer of ProductGroup met varianten). Nagaan of 35 de werkelijke of laagste prijs is.
+7. De URL's in de breadcrumbs (`/nl/malagha`, `/nl/tapijten`) wijken af van de gecrawlde URL's (`/nl/catalog-14/tapijten/malagha`); ook de Offer-url is `/nl/malagha`. Nagaan of het canonieke doel overeenkomt; afwijkende URL's verzwakken de signalen. De breadcrumb gebruikt `item` als object met @id (geldig, maar de vorm met een gewone URL-tekst is de gedocumenteerde). Dubbele BreadcrumbList op elke product- en categoriepagina.
+8. LocalBusiness: algemeen type (gebruik HomeGoodsStore), geen `geo`, `logo`, `priceRange` of `hasMap`, tweede telefoonnummer ontbreekt; `openingHours` en `openingHoursSpecification` dubbelen elkaar; woensdag ontbreekt (de site verbergt gesloten dagen; aanvaardbaar, maar beter expliciet vermelden); één sameAs (de URL van een Facebook-*groep*, geen pagina). `image` is photo-microdata.jpg (nagaan of die bestaat).
+
+**Laag**
+9. De URL van het reviewformulier bevat een Product-blok; nergens WebSite, Organization/logo, WebPage/CollectionPage of SearchAction.
+10. Geen FAQPage gevonden (niet aanbevolen; geen zoekresultaatfunctie in Google sinds mei 2026).
+
+## Gemiste kansen
+- Homepage: HomeGoodsStore + WebSite + Organization (zie hieronder).
+- Dubbele Product- en BreadcrumbList-blokken in de Proxi-template wegwerken; brand herstellen (`{"@type":"Brand","name":"..."}`), beschrijving en sku invullen.
+- Offer: shippingDetails + hasMerchantReturnPolicy (invullen op basis van /nl/bestellen-en-betalen; voorwaarden niet gokken).
+- Categoriepagina's: CollectionPage/ItemList (optioneel).
+- Productreviews: AggregateRating alleen toevoegen als er echte, zichtbare reviews zijn.
+
+## JSON-LD voor de homepage (gegevens uit de footer en het bestaande LocalBusiness-blok; PLACEHOLDERS vóór gebruik invullen)
 ```json
 {
   "@context": "https://schema.org",
@@ -93,7 +96,7 @@ Fully fetched /nl/catalog-14/tapijten/malagha (5 blocks): Product x3 (block 1 of
   ]
 }
 ```
-Notes: Wednesday is omitted because the footer hides closed days (data-closedaysnotshow=1); confirm closed. Second phone 0483 02 88 68 is in the footer. Remove the SearchAction (no verified site search). Replace the inner-page LocalBusiness @id with `#store` and type HomeGoodsStore.
+Opmerkingen: woensdag is weggelaten omdat de footer gesloten dagen verbergt (`data-closedaysnotshow=1`); bevestigen dat de winkel dan gesloten is. Het tweede telefoonnummer 0483 02 88 68 staat in de footer. Geen SearchAction (geen bevestigde zoekfunctie op de site). Vervang de @id van het LocalBusiness-blok op de binnenpagina's door `#store` en het type door HomeGoodsStore. De schema.org-sleutels en -waarden (zoals "Monday" en "customer service") blijven in het Engels; dat is vereist.
 
-## Schema score: 52/100
-(Product/Breadcrumb coverage is broad, but invalid brand, duplicate/priceless Offers, no homepage entity, no shipping/return data.)
+## Schema-score: 52/100
+(Product- en breadcrumbmarkup is breed aanwezig, maar met een ongeldig merk, dubbele aanbiedingen of aanbiedingen zonder prijs, geen entiteit op de homepage en geen verzend- of retourgegevens.)

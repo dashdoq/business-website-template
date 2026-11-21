@@ -1,20 +1,20 @@
-# Agent-readiness: amiradecocarpets.be (checked 2026-11-21)
+# Gereedheid voor AI-agents: amiradecocarpets.be (gecontroleerd op 21-11-2026)
 
-Lighthouse Agentic Browsing: unavailable (PSI HTTP 429 daily quota, mobile and desktop; no API key). Not scored.
-Agent-UX heuristic: 48/100, status complete (separate from Lighthouse). Rendered without Chromium sandbox (running as root).
+Lighthouse Agentic Browsing: niet beschikbaar (PageSpeed Insights gaf HTTP 429, dagquotum bereikt, voor mobiel en desktop; geen API-sleutel). Geen score.
+Agent-UX-heuristiek: 48/100, volledig uitgevoerd (los van Lighthouse). Weergegeven zonder Chromium-sandbox (uitgevoerd als root).
 
-## Access policy (robots.txt, fetched OK on retry)
-- Training: allowed (User-agent * group; AI crawlers inherit it; only admin/stats/media-private/pdf paths disallowed)
-- Search: allowed, same group
-- User-triggered agents: allowed by robots; WAF/UA behavior NOT tested (--ua-matrix not authorized). Note: Vary: User-Agent header is present.
-- AhrefsBot: fully disallowed. No Content-Signal line (draft, checked 2026-09-23) - optional.
-- Sitemap declared.
+## Toegangsbeleid (robots.txt, opgehaald bij een tweede poging)
+- Training: toegestaan (groep `User-agent: *`; AI-crawlers vallen hieronder; alleen admin-, stats-, private media- en pdf-paden zijn uitgesloten).
+- Zoeken: toegestaan, zelfde groep.
+- Agents die door een gebruiker worden gestart: toegestaan volgens robots.txt; het gedrag van de firewall/WAF per user-agent is NIET getest (`--ua-matrix` niet toegestaan). Let op: de header `Vary: User-Agent` is aanwezig.
+- AhrefsBot: volledig uitgesloten. Geen `Content-Signal`-regel (conceptstandaard, gecontroleerd op 23-09-2026); optioneel.
+- Sitemap is opgegeven.
 
-## Findings
-- High: 7 inputs without accessible label, 4 div-onclick widgets, 4 unnamed interactive nodes (a11y tree). Agents cannot reliably use search/login/cart. Fix: ask Proxi support/theme template to add label/aria-label to searchcatalog, pager and login inputs, and use button elements. Replaces 60 points of Agent-UX penalties.
-- Medium: robots.txt and the first agentic_check fetch hit connection resets (intermittent). Agents may treat a failed robots fetch as disallow-all or retry. Fix: ask host/Proxi whether rate limiting or WAF resets; allowlist legit crawlers.
-- Medium: Response sets PHPSESSID cookie even on robots.txt and sends cache-control no-store plus public (conflicting); CSP is fully permissive. Low agent impact; mention to platform.
-- Low: llms.txt passes (200, text/plain, 3040 bytes, valid; llms-full.txt 404, optional). Content is Dutch with trailing truncated ellipses in descriptions; several catalog entries lack descriptions. Includes VAT/address/phone. Fix: add descriptions, shipping/returns link.
-- Low: Server-rendered content OK (3091 words without JS); real 404s not confirmed (probe returned connection error).
-- Opportunity (not defects): no Markdown delivery (no Vary: Accept, no .md), no WebMCP (6 forms, 0 annotated; draft W3C CG, checked 2026-09-23), no ai-catalog.json (404, ARD spec), /.well-known api-catalog/oauth/agent-card/ucp all 404 and not applicable. No JSON-LD on homepage (structured data helps agents reading products; hosted-platform setting or injected script).
-- No Critical findings.
+## Bevindingen
+- **Hoog:** 7 invoervelden zonder toegankelijk label, 4 widgets als `div` met onclick en 4 interactieve elementen zonder naam (toegankelijkheidsboom). Agents kunnen zoeken, inloggen en het winkelmandje niet betrouwbaar gebruiken. Oplossing: Proxi-support of de template vragen om `label`/`aria-label` toe te voegen aan de velden voor zoeken in de catalogus, paginering en login, en echte `button`-elementen te gebruiken. Dit neemt 60 punten Agent-UX-aftrek weg.
+- **Gemiddeld:** robots.txt en de eerste ophaalpoging van agentic_check liepen tegen verbroken verbindingen aan (af en toe). Agents kunnen een mislukte robots.txt behandelen als "alles verboden" of opnieuw proberen. Oplossing: bij de host/Proxi nagaan of rate limiting of de WAF verbindingen verbreekt; legitieme crawlers op een toelatingslijst zetten.
+- **Gemiddeld:** het antwoord zet een PHPSESSID-cookie, zelfs op robots.txt, en stuurt `cache-control: no-store` én `public` (tegenstrijdig); de CSP staat alles toe. Weinig impact op agents; aankaarten bij het platform.
+- **Laag:** llms.txt is in orde (200, text/plain, 3040 bytes, geldig; llms-full.txt geeft 404, optioneel). De inhoud is Nederlands, met afgekapte beschrijvingen die eindigen op een beletselteken; verschillende catalogusitems hebben geen beschrijving. Btw-nummer, adres en telefoon staan erin. Oplossing: beschrijvingen aanvullen en een link naar levering/retour toevoegen.
+- **Laag:** inhoud wordt server-side gerenderd (3091 woorden zonder JavaScript); echte 404's niet bevestigd (testverzoek gaf een verbindingsfout).
+- **Kansen (geen fouten):** geen Markdown-versie van pagina's (geen `Vary: Accept`, geen .md), geen WebMCP (6 formulieren, 0 geannoteerd; concept van een W3C Community Group, gecontroleerd op 23-09-2026), geen ai-catalog.json (404, ARD-specificatie), /.well-known api-catalog/oauth/agent-card/ucp geven allemaal 404 en zijn niet van toepassing. Geen JSON-LD op de homepage (gestructureerde data helpt agents die producten lezen; instelling van het platform of een toegevoegd script).
+- Geen kritieke bevindingen.

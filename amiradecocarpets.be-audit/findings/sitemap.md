@@ -1,51 +1,51 @@
-# Sitemap audit: https://www.amiradecocarpets.be (offline, 2026-11-21)
+# Sitemapcontrole: https://www.amiradecocarpets.be (offline, 21-11-2026)
 
-Sources: raw/sm.xml (78 URLs), raw/crawl-snapshot.jsonl (104 rows). No live requests were made.
+Bronnen: raw/sm.xml (78 URL's), raw/crawl-snapshot.jsonl (104 rijen). Er zijn geen live verzoeken gedaan.
 
-## Validation summary
-| Check | Result |
+## Overzicht van de validatie
+| Controle | Resultaat |
 |---|---|
-| Valid XML, single urlset, under 50k URLs / 50 MB | Pass (78 URLs) |
-| Duplicates inside the sitemap | Pass (78 unique) |
-| Listed URLs that are 404 / redirecting / noindex | Pass (0 of 78) |
-| Listed URLs whose canonical points elsewhere | Pass (0 of 78); every listed URL is self-canonical |
-| Every listed URL was found by the crawl | Pass (all 78 in_sitemap=true) |
-| lastmod | Mostly pass: 77/78 present, W3C format. Distribution: 2026-02 x5, 03 x35, 04 x16, 05 x21, so not all identical. Only the homepage lacks it |
-| changefreq / priority | Present on all 78 (all "monthly" / "0.8"). Ignored by Google, no value (Info) |
-| Image / hreflang entries | None. Namespaces for video and xhtml are declared but unused |
+| Geldige XML, één urlset, onder 50.000 URL's / 50 MB | OK (78 URL's) |
+| Dubbele vermeldingen in de sitemap | OK (78 uniek) |
+| Vermelde URL's met 404, doorverwijzing of noindex | OK (0 van 78) |
+| Vermelde URL's waarvan de canonical elders naartoe wijst | OK (0 van 78); elke vermelde URL is naar zichzelf canoniek |
+| Elke vermelde URL is door de crawl gevonden | OK (alle 78 in_sitemap=true) |
+| lastmod | Grotendeels OK: 77/78 aanwezig, W3C-formaat. Spreiding: 2026-02 x5, 03 x35, 04 x16, 05 x21, dus niet allemaal gelijk. Alleen de homepage heeft er geen |
+| changefreq / priority | Aanwezig op alle 78 (allemaal "monthly" / "0.8"). Google negeert ze; geen waarde (info) |
+| Afbeeldingen / hreflang | Geen. De namespaces voor video en xhtml zijn gedeclareerd maar ongebruikt |
 
-Headline: the sitemap is clean. The 22 crawled pages missing from it are almost all non-canonical duplicates, a noindex page or 404 template junk, so omitting them is correct. Do not add them.
+Kern: de sitemap is in orde. De 22 gecrawlde pagina's die er niet in staan, zijn bijna allemaal niet-canonieke duplicaten, een noindex-pagina of 404-afval uit de template; ze weglaten is dus correct. Voeg ze niet toe.
 
-## URL-level problems
-| Sev | URL | Problem | Fix (hosted platform) |
+## Problemen per URL
+| Ernst | URL | Probleem | Oplossing (gehost platform) |
 |---|---|---|---|
-| Medium | /nl/catalog-14 (crawled) | Not in sitemap, canonical is "/". Correctly excluded | None for the sitemap. The crawl shows it is still linked internally |
-| Medium | 8 short category URLs: /nl/dekens, /nl/kindertapijtjes, /nl/laatste-stock, /nl/lopers, /nl/marrokaanse-vintage, /nl/online-shop, /nl/sierkussens, /nl/tapijten | Duplicate of /nl/catalog-14/<slug>, canonical points to the long form. Correctly excluded, but the platform still links to the short form | Find out which form the menus link to. If the platform allows, make menus and internal links use the canonical /nl/catalog-14/ form. Otherwise rely on the canonical tag |
-| Medium | /nl/tapijten-19, /nl/kunstgras-18 | Canonical is /nl/catalog-14/tapijten. kunstgras-18 canonicalising to the tapijten category is likely a platform mislabel | Check the kunstgras page in the Proxi back office. Sitemap lists /nl/kunstgras-3 as the artificial grass page, so confirm it is the intended one |
-| Medium | /nl/tapijten-2 and /nl/vloerkleden | Both listed as self-canonical, while /nl/catalog-14/tapijten also exists. Possible topical overlap or cannibalisation | Check that each page has a distinct purpose and content |
-| Medium | /nl/catalog-14/tapijten/malagha-2226 to -2231 (6 URLs) | Colour/size variants, canonical is /malagha. Not in sitemap (correct). Does the parent /malagha appear in the sitemap? Yes | None |
-| Low | /nl/catalog-14/tapijten/cleaner-500-ml-906 and /sierkussens/cleaner-500-ml-906 | Product reachable under several categories, canonical is /dekens/cleaner-500-ml-906. The sitemap holds the canonical one | Product assigned to a odd category (cleaner under dekens). Reassign category in the shop admin |
-| Low | /nl/nl/online-shop, /nl/catalog-14/nl/online-shop | Broken relative links produce doubled path segments (200 with canonical fix) | Find the link source (likely a hard-coded relative link in a page or menu block) and make it absolute |
-| Low | /nl/vloerkleden?idgallery=13&idcible=Gallery | Parameter URL, canonical is clean. Not in sitemap (correct) | None |
-| Low | /{url}, /nl/catalog-14/{url} | 404. Unrendered template placeholder links in the page HTML | Remove or fix the offending link or widget in the page editor. Not sitemap related |
-| Low | /nl/confidentiality_ws | noindex, nofollow. Not in sitemap (correct) | None. The /nl/algemene-voorwaarden page is listed |
-| Low | /catalog/c/review/form/ca/14/ar/605 | Review form, 200, self-canonical, no noindex. Not in sitemap (correct) | Ask the platform for noindex on review forms, or ignore |
-| Low | Homepage `https://www.amiradecocarpets.be` | No lastmod, and the sitemap form has no trailing slash while the canonical is `https://www.amiradecocarpets.be/` | Host-level normalisation; likely cannot be changed. Google treats these as equivalent. Optional |
-| Low | All 78 URLs | changefreq and priority are uniform (monthly, 0.8), meaning nothing | Cannot be edited on Proxi probably; harmless |
-| Low | lastmod values | Likely bulk-set on one day per batch (e.g. 2026-02-10 across several pages). Accuracy cannot be proven offline | Nothing to do on a hosted platform. Keep content edits real |
+| Gemiddeld | /nl/catalog-14 (gecrawld) | Niet in de sitemap, canonical is "/". Terecht uitgesloten | Niets voor de sitemap. De crawl toont dat ze nog intern gelinkt wordt |
+| Gemiddeld | 8 korte categorie-URL's: /nl/dekens, /nl/kindertapijtjes, /nl/laatste-stock, /nl/lopers, /nl/marrokaanse-vintage, /nl/online-shop, /nl/sierkussens, /nl/tapijten | Duplicaat van /nl/catalog-14/<slug>, canonical wijst naar de lange vorm. Terecht uitgesloten, maar het platform linkt nog naar de korte vorm | Nagaan naar welke vorm de menu's linken. Als het platform het toelaat, menu's en interne links de canonieke /nl/catalog-14/-vorm laten gebruiken. Anders op de canonical-tag vertrouwen |
+| Gemiddeld | /nl/tapijten-19, /nl/kunstgras-18 | Canonical is /nl/catalog-14/tapijten. Dat kunstgras-18 naar de tapijtencategorie verwijst, is waarschijnlijk een fout in het platform | De kunstgraspagina nakijken in het Proxi-beheer. De sitemap vermeldt /nl/kunstgras-3 als kunstgraspagina; bevestigen dat dat de bedoelde is |
+| Gemiddeld | /nl/tapijten-2 en /nl/vloerkleden | Beide vermeld en naar zichzelf canoniek, terwijl /nl/catalog-14/tapijten ook bestaat. Mogelijke inhoudelijke overlap of kannibalisatie | Nagaan of elke pagina een eigen doel en eigen inhoud heeft |
+| Gemiddeld | /nl/catalog-14/tapijten/malagha-2226 tot -2231 (6 URL's) | Kleur- of maatvarianten, canonical is /malagha. Niet in de sitemap (correct). De hoofdpagina /malagha staat wel in de sitemap | Niets |
+| Laag | /nl/catalog-14/tapijten/cleaner-500-ml-906 en /sierkussens/cleaner-500-ml-906 | Product bereikbaar onder verschillende categorieën, canonical is /dekens/cleaner-500-ml-906. De sitemap bevat de canonieke versie | Product hangt in een vreemde categorie (reinigingsmiddel onder dekens). Categorie aanpassen in het beheer |
+| Laag | /nl/nl/online-shop, /nl/catalog-14/nl/online-shop | Kapotte relatieve links leveren verdubbelde padsegmenten op (200, met canonical als vangnet) | De bron van de link opsporen (waarschijnlijk een vaste relatieve link in een pagina- of menublok) en absoluut maken |
+| Laag | /nl/vloerkleden?idgallery=13&idcible=Gallery | Parameter-URL, canonical is zuiver. Niet in de sitemap (correct) | Niets |
+| Laag | /{url}, /nl/catalog-14/{url} | 404. Niet-ingevulde placeholderlinks in de HTML | De betrokken link of widget verwijderen of herstellen in de pagina-editor. Staat los van de sitemap |
+| Laag | /nl/confidentiality_ws | noindex, nofollow. Niet in de sitemap (correct) | Niets. /nl/algemene-voorwaarden staat wel in de sitemap |
+| Laag | /catalog/c/review/form/ca/14/ar/605 | Reviewformulier, 200, naar zichzelf canoniek, geen noindex. Niet in de sitemap (correct) | Het platform vragen om noindex op reviewformulieren, of negeren |
+| Laag | Homepage `https://www.amiradecocarpets.be` | Geen lastmod, en in de sitemap zonder afsluitende slash terwijl de canonical `https://www.amiradecocarpets.be/` is | Normalisatie op hostniveau; waarschijnlijk niet aan te passen. Google beschouwt ze als gelijk. Optioneel |
+| Laag | Alle 78 URL's | changefreq en priority zijn overal gelijk (monthly, 0.8) en zeggen dus niets | Op Proxi waarschijnlijk niet aan te passen; onschadelijk |
+| Laag | lastmod-waarden | Waarschijnlijk per reeks op één dag gezet (bv. 2026-02-10 voor meerdere pagina's). Juistheid offline niet te bewijzen | Niets te doen op een gehost platform. Zorg dat inhoudelijke wijzigingen echt zijn |
 
-## Coverage observations
-- Sitemap composition: 70 URLs under /nl/catalog-14 (60 product pages, 10 category-depth pages), 8 other pages (home, tapijten-2, kunstgras-3, vloerkleden, amira-deco-carpets, decoratiewinkel, bestellen-en-betalen, algemene-voorwaarden).
-- Important pages missing: none found. No contact or about page is absent from what the crawl returned beyond those listed.
-- Only /nl/ (Dutch) exists, so hreflang is not needed.
+## Opmerkingen over de dekking
+- Samenstelling: 70 URL's onder /nl/catalog-14 (60 productpagina's, 10 pagina's op categorieniveau) en 8 andere pagina's (home, tapijten-2, kunstgras-3, vloerkleden, amira-deco-carpets, decoratiewinkel, bestellen-en-betalen, algemene-voorwaarden).
+- Ontbrekende belangrijke pagina's: geen gevonden. Er ontbreekt geen contact- of over-ons-pagina buiten wat hierboven vermeld is.
+- Alleen /nl/ (Nederlands) bestaat, dus hreflang is niet nodig.
 
-## Image sitemap
-Worth adding in principle for a product catalogue (rug photos drive Google Images traffic), but on Proxi the sitemap is generated by the platform and cannot be edited. Recommendation (Low):
-1. Ask Proxi support whether image tags can be enabled.
-2. Otherwise make sure product pages carry descriptive alt text, crawlable img tags (not CSS backgrounds) and Product structured data with image. Google discovers images from the page itself, so a sitemap is optional.
+## Afbeeldingensitemap
+In principe nuttig voor een productcatalogus (foto's van tapijten trekken verkeer via Google Afbeeldingen), maar op Proxi wordt de sitemap door het platform gemaakt en kan ze niet aangepast worden. Aanbeveling (laag):
+1. Proxi-support vragen of afbeeldingstags geactiveerd kunnen worden.
+2. Anders ervoor zorgen dat productpagina's beschrijvende alt-teksten hebben, crawlbare `img`-tags (geen CSS-achtergronden) en Product-gestructureerde data met afbeelding. Google vindt afbeeldingen via de pagina zelf, dus een sitemap is optioneel.
 
-## Actions in priority order
-1. Medium: fix doubled-path (/nl/nl/..., /nl/catalog-14/nl/...) and {url} placeholder links at the source.
-2. Medium: make internal links use canonical category URLs; check the kunstgras-18 and tapijten overlap.
-3. Low: ignore changefreq/priority; confirm robots.txt keeps declaring the sitemap.
-4. Low: image-related items above.
+## Acties in volgorde van prioriteit
+1. Gemiddeld: links met verdubbelde paden (/nl/nl/..., /nl/catalog-14/nl/...) en `{url}`-placeholders bij de bron herstellen.
+2. Gemiddeld: interne links naar de canonieke categorie-URL's laten wijzen; de overlap tussen kunstgras-18 en tapijten nakijken.
+3. Laag: changefreq/priority negeren; controleren dat robots.txt naar de sitemap blijft verwijzen.
+4. Laag: de punten over afbeeldingen hierboven.

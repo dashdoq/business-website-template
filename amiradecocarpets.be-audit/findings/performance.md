@@ -1,56 +1,57 @@
-# Performance audit: amiradecocarpets.be (lab only)
+# Prestatiecontrole: amiradecocarpets.be (alleen labmetingen)
 
-## Method and caveats
-- PSI API: rate limited (no key), no CrUX. No field data, so CWV pass/fail is NOT confirmed by 75th-percentile field data.
-- Local Playwright/Chromium via the sandbox proxy. Mobile: 412x823, 4x CPU throttle, 150ms RTT, 1.6 Mbps. Desktop: 40ms RTT, 10 Mbps. Single run per page, 4s settle after load. TBT = sum of (longtask - 50ms) via PerformanceObserver (INP proxy, not true INP).
-- Validity: the sandbox proxy returned intermittent 502s on some site assets (hero images, bootstrap.min.js, aos.js, cart XHR), and the 404s on old webshop02 images were real. This inflates LCP/FCP variance (e.g. FCP 9s on inner pages, desktop CLS >1 on categories). Treat absolute numbers as indicative and rerun with a PSI key or WebPageTest. Sandbox: Playwright's own Chromium, not claude-seo render_page.
+## Methode en kanttekeningen
+- PageSpeed Insights-API: quotum bereikt (geen sleutel), geen CrUX. Geen velddata, dus of de Core Web Vitals slagen is NIET bevestigd met velddata op het 75e percentiel.
+- Lokaal gemeten met Playwright/Chromium via de proxy van de testomgeving. Mobiel: 412x823, CPU 4x vertraagd, RTT 150 ms, 1,6 Mbps. Desktop: RTT 40 ms, 10 Mbps. Eén meting per pagina, 4 s wachten na het laden. TBT = som van (lange taak - 50 ms) via PerformanceObserver (benadering voor INP, geen echte INP).
+- Betrouwbaarheid: de proxy gaf af en toe 502-fouten op bestanden van de site (hero-afbeeldingen, bootstrap.min.js, aos.js, winkelmandje-XHR); de 404's op oude afbeeldingen van webshop02 waren echt. Dat vergroot de spreiding van LCP en FCP (bv. FCP 9 s op binnenpagina's, CLS > 1 op categorieën op desktop). Beschouw de absolute waarden als indicatief en meet opnieuw met een PSI-sleutel of WebPageTest. Sandbox: de eigen Chromium van Playwright, niet render_page van claude-seo.
 
-## Results
-| Page | Device | TTFB | FCP | LCP | CLS | TBT | Load | Requests / bytes |
+## Resultaten
+| Pagina | Toestel | TTFB | FCP | LCP | CLS | TBT | Volledig geladen | Verzoeken / bytes |
 |---|---|---|---|---|---|---|---|---|
-| / | mobile | 0.59s | 3.2s | 4.7s (img 32.webp, 171KB) | 0.06 | 650ms | 22.3s | 93 / 1.97MB |
-| / | desktop | 0.74s | 1.6s | 2.9s (img 40.webp, 951KB) | 0.01 | 271ms | 11.5s | 93 / 1.99MB |
-| /nl/tapijten | mobile | 0.74s | 9.3s* | 16.6s* (nophoto.webp placeholder) | 0.62* | 455ms | 24.7s | 89 / 0.64MB |
-| /nl/tapijten | desktop | 0.77s | 1.7s | 3.5s (DIV) | 1.46* | 240ms | 11.7s | 95 / 0.65MB |
-| /nl/catalog-14/tapijten | mobile | 0.86s | 9.4s* | 9.5s* | 0.27* | 626ms | 13.1s | 89 / 0.64MB |
-| /nl/catalog-14/tapijten | desktop | 0.74s | 9.2s* | 9.2s* | 1.38* | 259ms | 17.5s | 94 / 0.66MB |
-(*inflated or distorted by proxy 502s; direction is still consistent: category pages shift heavily.) Byte totals use content-length so are undercounts for the 2 category pages.
+| / | mobiel | 0,59 s | 3,2 s | 4,7 s (afb. 32.webp, 171 KB) | 0,06 | 650 ms | 22,3 s | 93 / 1,97 MB |
+| / | desktop | 0,74 s | 1,6 s | 2,9 s (afb. 40.webp, 951 KB) | 0,01 | 271 ms | 11,5 s | 93 / 1,99 MB |
+| /nl/tapijten | mobiel | 0,74 s | 9,3 s* | 16,6 s* (placeholder nophoto.webp) | 0,62* | 455 ms | 24,7 s | 89 / 0,64 MB |
+| /nl/tapijten | desktop | 0,77 s | 1,7 s | 3,5 s (DIV) | 1,46* | 240 ms | 11,7 s | 95 / 0,65 MB |
+| /nl/catalog-14/tapijten | mobiel | 0,86 s | 9,4 s* | 9,5 s* | 0,27* | 626 ms | 13,1 s | 89 / 0,64 MB |
+| /nl/catalog-14/tapijten | desktop | 0,74 s | 9,2 s* | 9,2 s* | 1,38* | 259 ms | 17,5 s | 94 / 0,66 MB |
+
+(*opgedreven of vertekend door 502-fouten van de proxy; de richting blijft consistent: categoriepagina's verspringen sterk.) De bytetotalen zijn gebaseerd op content-length en zijn dus een onderschatting voor de 2 categoriepagina's.
 
 ## LCP
-- Homepage hero: a rotating slider. LCP element varies per load (53.webp preloaded, but 32.webp / 40.webp became LCP), so the single preload only helps one slide. Desktop hero image was 951KB.
-- Subparts (homepage, approx): TTFB 0.6-0.74s; load delay ~0.03-0.07s; load duration ~0.9s desktop / 1.9s mobile; render delay ~1.2s desktop / 2.1s mobile (blocked by 22 CSS + sync scripts). Render delay is the biggest part, not the download.
-- Category pages: LCP is a product-grid placeholder (cdnnen nophoto.webp) or text/div, indicating lazy-loaded product images (jquery.lazyload) arrive late.
+- Hero op de homepage: een slider die wisselt. Het LCP-element verschilt per laadbeurt (53.webp wordt vooraf geladen, maar 32.webp of 40.webp werd het LCP-element), dus die ene preload helpt maar voor één slide. De hero-afbeelding op desktop woog 951 KB.
+- Onderdelen (homepage, bij benadering): TTFB 0,6-0,74 s; laadvertraging ca. 0,03-0,07 s; laadtijd ca. 0,9 s desktop / 1,9 s mobiel; weergavevertraging ca. 1,2 s desktop / 2,1 s mobiel (geblokkeerd door 22 CSS-bestanden en synchrone scripts). De weergavevertraging is het grootste deel, niet het downloaden.
+- Categoriepagina's: het LCP-element is een placeholder in het productraster (nophoto.webp van cdnnen) of tekst/div, wat erop wijst dat de lazy-loaded productafbeeldingen (jquery.lazyload) laat binnenkomen.
 
-## Render-blocking and weight
-- 22-23 stylesheets and 37-38 scripts, 89-95 requests per page. Roughly 243KB script and 67KB CSS transferred (compressed) on the homepage.
-- Duplicate libraries confirmed: jQuery 1.7.2 and 1.9.1 both loaded (both ancient, vulnerable); GSAP 3.12.2 from cdnjs (+TextPlugin, ScrollTrigger) and local gsap.min.js; Font Awesome 4.7 + FA 5 all.css + v4-shims (3 FA CSS files, 3 font families); jQuery UI + jquery-ui-1.7.1 CSS + i18n 1.7.2; two validation libs (validate + validationEngine); fancybox, jPages, nailthumb, lazyload, matchHeight, sticky.
-- Third parties: cdnnen.proxi.tools (platform CDN, 46 requests), cdnjs (3 GSAP scripts), fonts.googleapis/gstatic (3 fonts). No ads or analytics seen loading at idle. Extra connections cost mobile RTT (4 origins).
-- 404s on every page for legacy images (webshop02/media/images/btn.png, h1.png, basket.png, badge1/3.png, left-content.png, webshop04 sep.png): wasted requests and indicates dead CSS.
-- DOM 1,366-1,473 elements (under 1,500 but close).
+## Blokkerende bestanden en gewicht
+- 22-23 stylesheets en 37-38 scripts, 89-95 verzoeken per pagina. Op de homepage ongeveer 243 KB script en 67 KB CSS overgedragen (gecomprimeerd).
+- Dubbele bibliotheken bevestigd: jQuery 1.7.2 én 1.9.1 (beide erg oud en kwetsbaar); GSAP 3.12.2 via cdnjs (+TextPlugin, ScrollTrigger) én een lokale gsap.min.js; Font Awesome 4.7 + FA 5 all.css + v4-shims (3 FA-stylesheets, 3 lettertypefamilies); jQuery UI + jquery-ui-1.7.1-CSS + i18n 1.7.2; twee validatiebibliotheken (validate + validationEngine); fancybox, jPages, nailthumb, lazyload, matchHeight, sticky.
+- Derden: cdnnen.proxi.tools (CDN van het platform, 46 verzoeken), cdnjs (3 GSAP-scripts), fonts.googleapis/gstatic (3 lettertypen). Geen advertenties of analytics zichtbaar in rust. Extra verbindingen kosten tijd op mobiel (4 domeinen).
+- Op elke pagina 404's voor oude afbeeldingen (webshop02/media/images/btn.png, h1.png, basket.png, badge1/3.png, left-content.png, webshop04 sep.png): verspilde verzoeken en een teken van dode CSS.
+- DOM met 1.366-1.473 elementen (onder 1.500, maar dichtbij).
 
 ## Caching
-- HTML: no-store, no-cache, must-revalidate (no bfcache, no CDN caching; TTFB 0.6-0.86s, above the 0.8s good threshold on some pages).
-- CDN JS/CSS: immutable 1 year, brotli (good). Local JS/CSS: 1 year immutable with versioned ?ver= (good) but gzip only.
-- Images: mixed. Some max-age=30d, some 1h, and some gallery/logo images served no-store (6 on homepage). Fix.
-- Fonts: 1 year (good).
+- HTML: no-store, no-cache, must-revalidate (geen back/forward-cache, geen CDN-caching; TTFB 0,6-0,86 s, op sommige pagina's boven de goede drempel van 0,8 s).
+- JS/CSS via CDN: 1 jaar immutable, brotli (goed). Lokale JS/CSS: 1 jaar immutable met versie in `?ver=` (goed), maar alleen gzip.
+- Afbeeldingen: wisselend. Sommige max-age=30 dagen, sommige 1 uur, en enkele galerij- en logoafbeeldingen met no-store (6 op de homepage). Herstellen.
+- Lettertypen: 1 jaar (goed).
 
 ## CLS
-- Homepage low (0.01-0.06 lab). Category pages shift heavily in lab (0.27-1.46, partly proxy-distorted): product grid with lazy-loaded images and nailthumb/matchHeight JS resizing after load. Reserve image aspect-ratio in CSS.
+- Homepage laag (0,01-0,06 in het lab). Categoriepagina's verspringen sterk in het lab (0,27-1,46, deels vertekend door de proxy): productraster met lazy-loaded afbeeldingen, en nailthumb/matchHeight-JavaScript dat na het laden de afmetingen aanpast. Reserveer de beeldverhouding van afbeeldingen in CSS.
 
-## Prioritized fixes
-1. Critical: Cache HTML for anonymous users (e.g. s-maxage 60-300 plus stale-while-revalidate) and drop no-store to enable bfcache; aim TTFB <0.5s. (Platform-level; ask Proxi.)
-2. Critical: Remove render-blocking: defer all scripts, inline critical CSS, load plugin CSS (slick, aos, fancybox, validationEngine, jquery-ui) only where used; merge/minify the 22 CSS files.
-3. High: Remove duplicate libs: one jQuery (drop 1.7.2), one GSAP (drop local or cdnjs copy), one Font Awesome (drop v4 + shims, or subset icons to SVG).
-4. High: Hero slider: serve responsive srcset (mobile 171KB vs desktop 951KB; compress to ~150-250KB), preload only first slide, set fetchpriority on first slide only, make later slides lazy.
-5. High: Category pages: set explicit width/height or aspect-ratio on product tiles, replace JS-driven equal heights (matchHeight/nailthumb) with CSS grid, to fix CLS; lazy-load only below-fold images.
-6. Medium: Reduce mobile main-thread work (TBT 450-650ms at 4x): defer GSAP/ScrollTrigger/AOS until needed, break up init handlers in the jQuery ready block.
-7. Medium: Fix 404 legacy image references and no-store on images; set images to 30d+ cache.
-8. Medium: Brotli for local assets; self-host Google Fonts with font-display:swap and preconnect.
-9. Low: Upgrade jQuery to 3.x with migrate if platform allows; keep DOM under 1,500.
+## Oplossingen op volgorde van prioriteit
+1. **Kritiek:** HTML cachen voor anonieme bezoekers (bv. s-maxage 60-300 plus stale-while-revalidate) en no-store weglaten zodat de back/forward-cache werkt; streef naar TTFB < 0,5 s. (Op platformniveau; vragen aan Proxi.)
+2. **Kritiek:** blokkerende bestanden wegwerken: alle scripts met defer laden, kritieke CSS inline zetten, plugin-CSS (slick, aos, fancybox, validationEngine, jquery-ui) alleen laden waar nodig; de 22 CSS-bestanden samenvoegen en verkleinen.
+3. **Hoog:** dubbele bibliotheken verwijderen: één jQuery (1.7.2 schrappen), één GSAP (lokale of cdnjs-kopie schrappen), één Font Awesome (v4 + shims schrappen, of iconen als SVG gebruiken).
+4. **Hoog:** hero-slider: responsieve srcset leveren (mobiel 171 KB tegenover desktop 951 KB; comprimeren tot ca. 150-250 KB), alleen de eerste slide vooraf laden, fetchpriority alleen op de eerste slide, latere slides lazy laden.
+5. **Hoog:** categoriepagina's: expliciete breedte/hoogte of aspect-ratio op producttegels, JavaScript voor gelijke hoogtes (matchHeight/nailthumb) vervangen door CSS grid om CLS op te lossen; alleen afbeeldingen onder de vouw lazy laden.
+6. **Gemiddeld:** minder werk op de hoofdthread op mobiel (TBT 450-650 ms bij 4x): GSAP/ScrollTrigger/AOS pas laden wanneer nodig, de initialisatie in het jQuery-ready-blok opsplitsen.
+7. **Gemiddeld:** verwijzingen naar oude afbeeldingen (404) en no-store op afbeeldingen herstellen; afbeeldingen minstens 30 dagen cachen.
+8. **Gemiddeld:** brotli voor lokale bestanden; Google Fonts zelf hosten met font-display:swap en preconnect.
+9. **Laag:** jQuery bijwerken naar 3.x met migrate als het platform dat toelaat; DOM onder 1.500 elementen houden.
 
-## Core Web Vitals status (lab, indicative only)
-- LCP: homepage mobile 4.7s = Poor (needs fix), desktop 2.9s = Needs improvement.
-- CLS: homepage pass; category pages Poor (lab).
-- INP: not measurable in lab; TBT 240-650ms suggests risk (Needs improvement on mobile).
+## Status Core Web Vitals (lab, alleen indicatief)
+- LCP: homepage mobiel 4,7 s = slecht (moet opgelost worden), desktop 2,9 s = verbetering nodig.
+- CLS: homepage in orde; categoriepagina's slecht (lab).
+- INP: niet meetbaar in het lab; TBT van 240-650 ms wijst op een risico (verbetering nodig op mobiel).
 
-## Performance score: 38/100
+## Prestatiescore: 38/100

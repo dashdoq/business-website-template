@@ -1,33 +1,33 @@
-# Backlink Profile: amiradecocarpets.be
+# Backlinkprofiel: amiradecocarpets.be
 
-Date: 2026-11-21. Tier 0 (free sources only).
+Datum: 21-11-2026. Niveau 0 (alleen gratis bronnen).
 
-## Sources used / not used
-| Source | Status |
+## Gebruikte en niet-gebruikte bronnen
+| Bron | Status |
 |---|---|
-| Common Crawl web graph (release cc-main-2026-jul-aug-sep, confidence 0.50, domain level) | Ran. Domain NOT found in crawl or rankings (no PageRank, no harmonic centrality, no host count) |
-| Verification crawler | Available, not run: no known backlink list was supplied |
-| Moz, Bing Webmaster, DataForSEO, Keywords Everywhere | Not configured, not used |
+| Common Crawl-webgrafiek (release cc-main-2026-jul-aug-sep, betrouwbaarheid 0,50, domeinniveau) | Uitgevoerd. Domein NIET gevonden in crawl of rangschikking (geen PageRank, geen harmonische centraliteit, geen aantal hosts) |
+| Verificatiecrawler | Beschikbaar, niet uitgevoerd: er was geen lijst met bekende backlinks |
+| Moz, Bing Webmaster Tools, DataForSEO, Keywords Everywhere | Niet ingesteld, niet gebruikt |
 
-## Result: INSUFFICIENT DATA (no numeric Backlink Health Score)
-Fewer than 4 scoring factors have data. Not measurable: referring domain count, DA/PA, anchor text, toxic/spam ratio, link velocity, follow/nofollow ratio, geographic distribution. Common Crawl absence only means the domain is small/weakly linked in the web graph; it is not proof of zero backlinks, and not a penalty signal.
-Note: robots.txt blocks AhrefsBot entirely, so Ahrefs data will be thin or absent. This does not affect Google ranking.
+## Resultaat: ONVOLDOENDE GEGEVENS (geen numerieke backlinkscore)
+Voor minder dan 4 scorefactoren zijn er gegevens. Niet meetbaar: aantal verwijzende domeinen, DA/PA, ankerteksten, aandeel schadelijke/spamlinks, linkgroei, verhouding follow/nofollow, geografische spreiding. Dat het domein ontbreekt in Common Crawl betekent alleen dat het klein of zwak gelinkt is in de webgrafiek; het bewijst niet dat er geen backlinks zijn, en het is geen teken van een penalty.
+Let op: robots.txt blokkeert AhrefsBot volledig, dus Ahrefs-gegevens zullen schaars zijn of ontbreken. Dat heeft geen invloed op de rangschikking in Google.
 
-## Findings
-| Severity | Finding |
+## Bevindingen
+| Ernst | Bevinding |
 |---|---|
-| High | Domain absent from Common Crawl graph: authority is likely very low or the site is rarely linked (inference, confidence 0.50). Link building is the main gap to address. |
-| Medium | No backlink-level data available. Set up a free Moz API key and register the site in Google Search Console (Links report) and Bing Webmaster Tools to get real data at no cost. |
-| Low | AhrefsBot block: consider allowing it if you want Ahrefs/third-party tools to see your links (optional). |
-| Low | No toxic-link risk can be assessed; revisit after a data source is added. |
+| Hoog | Domein ontbreekt in de Common Crawl-grafiek: de autoriteit is waarschijnlijk zeer laag of de site wordt zelden gelinkt (afleiding, betrouwbaarheid 0,50). Linkbuilding is het belangrijkste werkpunt. |
+| Gemiddeld | Geen gegevens op niveau van individuele backlinks. Maak een gratis Moz API-sleutel aan en registreer de site in Google Search Console (rapport Links) en Bing Webmaster Tools om kosteloos echte gegevens te krijgen. |
+| Laag | Blokkering van AhrefsBot: overweeg die op te heffen als u wilt dat Ahrefs en andere tools uw links zien (optioneel). |
+| Laag | Het risico op schadelijke links kan niet beoordeeld worden; opnieuw bekijken zodra er een gegevensbron is. |
 
-## Practical link-building suggestions (Belgian local shop)
-1. High: Consistent NAP and listings: Google Business Profile, Bing Places, Apple Maps, Gouden Gids/Pages d'Or, Yelp, Foursquare, Trustpilot, 2dehands-adjacent business pages, Cylex.be, Infobel, Belgian company directories (Kompass, Graydon/Companyweb). Use the identical name, address (Wetteren) and phone.
-2. High: Suppliers and brands: ask carpet manufacturers/wholesalers you stock for a "where to buy / dealer locator" link.
-3. Medium: Local press and community: Het Laatste Nieuws/Nieuwsblad regional (Wetteren/Oost-Vlaanderen), Gentse local sites, Wetteren gemeente "lokale handelaars" pages, local shopping/trade association (handelaarsbond/UNIZO Wetteren), Wetteren-based clubs, schools, and events you sponsor.
-4. Medium: Partners: interior designers, decorators, furniture shops, painters/floor-fitters, and real-estate agents in the Gent/Wetteren area: reciprocal recommendations or project showcases.
-5. Medium: Local content worth linking to: a carpet care/size guide in Dutch, a local project gallery, a Belgian rug-size/room guide; pitch to home and interior blogs.
-6. Low: Social profiles (Facebook, Instagram, Pinterest) linking to the site; avoid paid link schemes and bulk directories.
+## Praktische tips voor linkbuilding (Belgische lokale winkel)
+1. **Hoog:** consistente NAP en vermeldingen: Google-bedrijfsprofiel, Bing Places, Apple Maps, Gouden Gids/Pages d'Or, Yelp, Foursquare, Trustpilot, bedrijfspagina's rond 2dehands, Cylex.be, Infobel en Belgische bedrijvengidsen (Kompass, Graydon/Companyweb). Gebruik overal exact dezelfde naam, hetzelfde adres (Wetteren) en hetzelfde telefoonnummer.
+2. **Hoog:** leveranciers en merken: vraag de tapijtfabrikanten en groothandels waarvan u producten verkoopt om een link in hun "verkooppunten" of dealerzoeker.
+3. **Gemiddeld:** lokale pers en gemeenschap: regionale edities van Het Laatste Nieuws/Het Nieuwsblad (Wetteren/Oost-Vlaanderen), lokale Gentse sites, de pagina "lokale handelaars" van de gemeente Wetteren, de lokale handelaarsbond/UNIZO Wetteren, en clubs, scholen en evenementen in Wetteren die u sponsort.
+4. **Gemiddeld:** partners: interieurarchitecten, decorateurs, meubelwinkels, schilders/vloerleggers en makelaars in de regio Gent/Wetteren: wederzijdse aanbevelingen of voorbeelden van projecten.
+5. **Gemiddeld:** lokale inhoud die het linken waard is: een Nederlandstalige gids voor tapijtonderhoud of maatkeuze, een galerij met lokale projecten, een gids "welke tapijtmaat voor welke kamer"; voorleggen aan blogs over wonen en interieur.
+6. **Laag:** sociale profielen (Facebook, Instagram, Pinterest) die naar de site linken; vermijd betaalde linkschema's en massale gidsvermeldingen.
 
-## Next steps
-Run `/seo technical` for crawlability and `/seo content` for E-E-A-T. Re-run the backlink check after Moz/GSC/Bing data is added, or with a known link list for `verify_backlinks.py`.
+## Volgende stappen
+Voer `/seo technical` uit voor crawlbaarheid en `/seo content` voor E-E-A-T. Herhaal de backlinkcontrole zodra er gegevens van Moz, Search Console of Bing beschikbaar zijn, of met een lijst bekende links voor `verify_backlinks.py`.

@@ -6,7 +6,7 @@ Gerangschikt van kritiek naar laag. "Proxi" betekent dat de aanpassing via de su
 
 | # | Actie | Wie |
 |---|---|---|
-| 1 | Pagina "Bestellen en betalen" vullen: betaalmethodes, leveringskosten en -termijnen, afhalen in Wetteren, retour binnen 14 dagen (tekst in `findings/geo.md`) | Zaak |
+| 1 | Pagina "Bestellen en betalen" vullen: betaalmethodes, leveringskosten en -termijnen, afhalen in Wetteren, retour binnen 15 dagen (tekst in `findings/geo.md`) | Zaak |
 | 2 | Prijzen en voorraad invullen voor de 27 producten zonder prijs; "Laatste stock" correct markeren; bestelflow testen (MALAGHA-maat) | Zaak |
 | 3 | Categorie "Marrokaanse vintage" vullen of uit menu en sitemap halen; spelling "Marokkaanse" | Zaak |
 | 4 | `{url}`-links (404) laten herstellen; canonical van `/nl/kunstgras-18` corrigeren | Proxi |

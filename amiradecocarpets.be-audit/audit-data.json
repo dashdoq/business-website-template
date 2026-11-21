@@ -86,7 +86,7 @@
           "title": "Lege pagina 'Bestellen en betalen'",
           "severity": "Critical",
           "description": "/nl/bestellen-en-betalen bevat alleen een kop. Levering, kosten, termijnen, afhalen en retour zijn voor klanten en AI-systemen niet te vinden.",
-          "recommendation": "De pagina vullen met betaalmethodes, leveringskosten en -termijnen, afhalen in Wetteren en het retourbeleid (14 dagen); ontwerptekst staat in findings/geo.md."
+          "recommendation": "De pagina vullen met betaalmethodes, leveringskosten en -termijnen, afhalen in Wetteren en het retourbeleid (15 dagen, volgens de algemene voorwaarden); ontwerptekst staat in findings/geo.md."
         },
         {
           "title": "Te dunne 'Over ons'-pagina",
