@@ -22,7 +22,7 @@ export const preRegistrationSchema = z.object({
   firstName: requiredText(msg("Enter your first name."), 60),
   email: emailField,
   country: countryField,
-  products: z.array(z.enum(categorySlugs)).min(1, msg("Choose at least one thing you knit.")).default([]).refine((v) => v.length > 0, msg("Choose at least one thing you knit.")),
+  products: z.array(z.enum(categorySlugs)).default([]).refine((v) => v.length > 0, msg("Choose at least one thing you knit.")),
   link: linkField,
   introduction: optionalText(1000),
   privacy: mustAccept(msg("Confirm that you have read the privacy policy.")),

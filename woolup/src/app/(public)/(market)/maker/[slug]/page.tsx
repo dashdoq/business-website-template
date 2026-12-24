@@ -75,7 +75,7 @@ export default async function MakerPage({ params, searchParams }: Props) {
             <div className="mt-4 flex flex-wrap gap-2">{badges.map((b) => <MakerBadge key={b} type={b} />)}</div>
             <Link href="/badges" className="link mt-2 inline-block text-[0.9375rem] text-muted">{t("What the badges mean")}</Link>
           </div>
-          <div className="self-end">
+          <div className="self-end lg:pt-8">
             <Facts
               items={[
                 [t("Rating"), seller.ratingCount ? <a key="r" href="#reviews" className="hover:underline"><Stars value={seller.ratingAverage} count={seller.ratingCount} /></a> : t("No reviews yet")],

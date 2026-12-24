@@ -15,7 +15,7 @@ const Hidden = ({ fields }: { fields: Fields }) =>
 /** One button that runs one server action. */
 export function ActionButton({ action, fields = {}, children, className, ...props }: { action: FormAction; fields?: Fields; children: ReactNode } & Omit<ComponentProps<typeof Button>, "action">) {
   return (
-    <ActionForm action={action} className={cn("inline-block space-y-2", className)}>
+    <ActionForm action={action} className={cn("inline-flex flex-col items-start gap-2 space-y-0", className)}>
       <Hidden fields={fields} />
       <SubmitButton {...props}>{children}</SubmitButton>
     </ActionForm>

@@ -59,7 +59,7 @@ export async function MarketHome() {
           <h2 id="categories-title" className="text-title">{t("What are you looking for?")}</h2>
           <ul className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
             {categories.map((c) => {
-              const image = c.imageUrl ?? categoryImages.find((i) => i.categoryId === c.id)?.images[0]?.key;
+              const image = c.imageUrl ?? categoryImages.find((i) => i.categoryId === c.id)?.images[0]?.key ?? "/images/texture-stockinette.webp";
               return (
                 <li key={c.id}>
                   <Link href={`/shop?category=${c.slug}`} className="group block">

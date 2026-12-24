@@ -112,7 +112,7 @@ export default async function Earnings({ searchParams }: { searchParams: Promise
                 <td>{date(x.createdAt)}</td>
                 <td>{t(TYPES[x.type] ?? x.type)}</td>
                 <td>{x.sellerOrder && <Link href={`/dashboard/orders/${x.sellerOrder.id}`} className="link">{x.sellerOrder.order.number}</Link>}</td>
-                <td className="tabular-nums">{money(x.amountCents)}</td>
+                <td>{money(x.amountCents)}</td>
               </tr>
             ))}
           </Table>

@@ -39,8 +39,8 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
             <tr key={o.id}>
               <td><Link href={`/admin/orders/${o.id}`} className="link font-semibold">{o.order.number}</Link>{o.order.provider === "SIMULATED" && <> <Status>Simulated</Status></>}<br /><span className="text-muted">{formatDate(o.createdAt)}</span></td>
               <td>{o.seller.shopName}</td>
-              <td className="tabular-nums">{formatMoney(grossOf(o))}{o.refundedCents > 0 && <><br /><span className="text-sm text-muted">{formatMoney(o.refundedCents)} refunded</span></>}</td>
-              <td className="tabular-nums">{formatMoney(o.commissionCents)}</td>
+              <td>{formatMoney(grossOf(o))}{o.refundedCents > 0 && <><br /><span className="text-sm text-muted">{formatMoney(o.refundedCents)} refunded</span></>}</td>
+              <td>{formatMoney(o.commissionCents)}</td>
               <td><Status tone={ORDER_STATUS[o.status]!.tone}>{ORDER_STATUS[o.status]!.label}</Status></td>
               <td>
                 <Status tone={PAYOUT_STATUS[o.payoutStatus]!.tone}>{PAYOUT_STATUS[o.payoutStatus]!.label}</Status>

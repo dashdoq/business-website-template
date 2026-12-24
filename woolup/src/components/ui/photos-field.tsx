@@ -91,7 +91,7 @@ export function PhotosField({ name, label, hint, defaultValue = [], max, visibil
               <button type="button" className={tool} onClick={() => setPhotos((list) => list.filter((x) => x.key !== p.key))} aria-label={t("Remove photo {number}", { number: i + 1 })}><Trash2 className="size-4.5" /></button>
             </div>
             {ordered && (
-              <span className="absolute top-2 right-2 flex flex-col items-end gap-1">
+              <span className="absolute inset-x-2 bottom-13 flex flex-wrap gap-1">
                 {i > 0 && <button type="button" onClick={() => move(i, 0)} className="rounded-xs bg-ivory/95 px-2 py-1 text-sm hover:bg-white">{t("Make main")}</button>}
                 <button type="button" onClick={() => setSelected(selected === p.key ? null : p.key)} aria-pressed={selected === p.key} className="rounded-xs bg-ivory/95 px-2 py-1 text-sm hover:bg-white">{p.alt ? t("Edit description") : t("Describe")}</button>
               </span>

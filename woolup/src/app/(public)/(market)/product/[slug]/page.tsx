@@ -15,7 +15,7 @@ import { FIBRES, labelOf, readMaterials } from "@/lib/catalog";
 import { env } from "@/lib/env";
 import { mediaUrl } from "@/lib/media";
 import { getCurrentUser } from "@/server/auth";
-import { countView, favoriteIds, findProductBySlug, listProducts, type ProductDetails } from "@/server/catalog";
+import { countView, favoriteIds, findProductBySlug, listProducts, relatedProducts, type ProductDetails } from "@/server/catalog";
 import { db } from "@/server/db";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -52,7 +52,7 @@ export default async function ProductPage({ params }: Props) {
   const [reviews, more, related, lists, saved] = await Promise.all([
     db.review.findMany({ where: { sellerId: product.sellerId, hiddenAt: null }, orderBy: [{ createdAt: "desc" }], take: 30, include: { product: { select: { title: true, slug: true } } } }),
     listProducts({ sellerId: product.sellerId, id: { not: product.id }, inStock: true }, [{ publishedAt: "desc" }], 4),
-    listProducts({ categoryId: product.categoryId, sellerId: { not: product.sellerId }, inStock: true }, [{ favoriteCount: "desc" }, { publishedAt: "desc" }], 4),
+    relatedProducts(product),
     user ? db.wishlist.findMany({ where: { userId: user.id }, select: { id: true, name: true }, orderBy: { createdAt: "desc" } }) : [],
     favoriteIds(user?.id),
   ]);
@@ -95,7 +95,7 @@ export default async function ProductPage({ params }: Props) {
           )}
           {related.length > 0 && (
             <section aria-labelledby="related-title">
-              <h2 id="related-title" className="mb-8 text-title">{t("Similar pieces by other makers")}</h2>
+              <h2 id="related-title" className="mb-8 text-title">{t("From other makers")}</h2>
               <ProductGrid products={related} />
             </section>
           )}

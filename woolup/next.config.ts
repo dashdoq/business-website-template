@@ -13,6 +13,7 @@ const config: NextConfig = {
     qualities: [75, 85],
   },
   experimental: {
+    agentUpgrade: false,
     // Listing photos are uploaded one by one through /api/uploads, not through actions.
     serverActions: { bodySizeLimit: "1mb" },
     proxyClientMaxBodySize: "14mb",

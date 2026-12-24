@@ -30,7 +30,7 @@ export default async function TaxReport({ searchParams }: { searchParams: Promis
             <tr key={r.seller.id}>
               <td><Link href={`/admin/makers/${r.seller.id}`} className="link font-semibold">{r.seller.shopName}</Link></td>
               <td>{r.sales}</td>
-              <td className="tabular-nums">{formatMoney(r.cents)}</td>
+              <td>{formatMoney(r.cents)}</td>
               <td><Status tone={r.reportable ? "attention" : "neutral"}>{r.reportable ? "Yes" : "Below the limits"}</Status></td>
               <td className="text-muted">{r.missing.join(", ") || "Nothing"}</td>
             </tr>

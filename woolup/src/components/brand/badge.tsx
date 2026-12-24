@@ -52,7 +52,7 @@ export function MakerBadge({ type, className, compact }: { type: BadgeType; clas
       <span
         role="tooltip"
         id={id}
-        className="pointer-events-none invisible absolute bottom-full left-0 z-30 mb-2 w-64 rounded-sm bg-charcoal px-3.5 py-2.5 text-left font-sans text-sm leading-snug font-normal text-ivory opacity-0 transition-opacity group-focus-within/badge:visible group-focus-within/badge:opacity-100 group-hover/badge:visible group-hover/badge:opacity-100"
+        className="pointer-events-none fixed inset-x-4 bottom-4 z-50 hidden sm:absolute sm:inset-x-auto sm:bottom-full sm:left-0 sm:mb-2 sm:w-64 rounded-sm bg-charcoal px-3.5 py-2.5 text-left font-sans text-sm leading-snug font-normal text-ivory group-focus-within/badge:block group-hover/badge:block"
       >
         <strong className="block">{t(badge.name)}</strong>
         {t(badge.meaning)}

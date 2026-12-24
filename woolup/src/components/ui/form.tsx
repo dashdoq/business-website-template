@@ -80,7 +80,7 @@ export function ActionForm({ action, children, resetOnSuccess, hideMessage, onSu
 export function FormMessage({ className }: { className?: string }) {
   const { state } = useFormState();
   return (
-    <div aria-live="polite" className={cn(!state.message && "hidden", className)}>
+    <div aria-live="polite" className={cn(!state.message && "sr-only", className)}>
       {state.message && (
         <p
           className={cn(

@@ -6,7 +6,7 @@ import { Container } from "@/components/ui/layout";
 import { getT } from "@/i18n/server";
 import { getCurrentUser } from "@/server/auth";
 import { cartCount } from "@/server/cart";
-import { activeCategories } from "@/server/catalog";
+import { activeCategories, hasDemoData } from "@/server/catalog";
 import { canSeeMarketplace } from "@/server/launch";
 import { getSettings } from "@/server/settings";
 import { AccountMenu } from "./account-menu";
@@ -45,7 +45,7 @@ async function PrelaunchHeader() {
 
 async function MarketHeader() {
   const { t } = await getT();
-  const [user, count, categories, settings] = await Promise.all([getCurrentUser(), cartCount(), activeCategories(), getSettings()]);
+  const [user, count, categories, settings, demo] = await Promise.all([getCurrentUser(), cartCount(), activeCategories(), getSettings(), hasDemoData()]);
   const nav: MenuItem[] = categories.map((c) => ({ href: `/shop?category=${c.slug}`, label: t(c.name) }));
   const accountItems: MenuItem[] = user
     ? [
@@ -69,6 +69,7 @@ async function MarketHeader() {
           {t("Administrator preview. The public still sees the pre-launch page.")}
         </p>
       )}
+      {demo && <p className="bg-ochre px-4 py-1.5 text-center text-sm">{t("Demonstration: the makers, products, orders and reviews here are examples.")}</p>}
       <Container className="flex h-18 items-center gap-4 lg:gap-8">
         <MobileMenu items={[...nav, ...accountItems.map((i) => ({ ...i, secondary: true }))]} className="lg:hidden" />
         <Link href="/" className="text-[1.6rem] sm:text-[1.75rem]" aria-label={t("woolup home")}>

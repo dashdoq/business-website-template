@@ -51,7 +51,7 @@ export function Notice({ tone = "neutral", title, children, className }: { tone?
 /** Scrolls sideways on small screens instead of squeezing the columns. */
 export function Table({ head, children, className }: { head: ReactNode[]; children: ReactNode; className?: string }) {
   return (
-    <div className={cn("-mx-5 overflow-x-auto px-5 sm:mx-0 sm:px-0", className)}>
+    <div className={cn("relative -mx-5 overflow-x-auto px-5 sm:mx-0 sm:px-0", className)}>
       <table className="w-full min-w-160 border-collapse text-left text-[0.9688rem]">
         <thead>
           <tr className="border-b-2 border-charcoal/80">

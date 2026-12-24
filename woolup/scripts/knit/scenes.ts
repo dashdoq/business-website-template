@@ -85,7 +85,7 @@ const pair = (make: () => ReturnType<typeof mitten>, background: string, seed: n
 export const SCENES: Record<string, () => Scene> = {
   hero,
   "hero-market": heroMarket,
-  "texture-stockinette": () => ({ ...swatch(C.natural, { gauge: 44, angle: 0 }), width: 1600, height: 1000 }),
+  "texture-stockinette": () => ({ ...swatch(C.natural, { gauge: 44, angle: 0 }), width: 1600, height: 1000, parts: [{ kind: "knit", path: "M-90 -90 L1700 -90 L1700 1100 L-90 1100 Z", color: C.natural, gauge: 44, volume: 0, folds: 1.1, shadow: 0, fuzz: 1.2 }] }),
   "texture-colourwork": () => ({ ...swatch(chart("star", C.terracotta, C.natural), { gauge: 34, angle: -10 }), width: 1600, height: 1200, parts: [{ kind: "knit", path: "M-90 -90 L1700 -90 L1700 1300 L-90 1300 Z", color: chart("star", C.terracotta, C.natural), gauge: 34, angle: -10, volume: 0, folds: 1.3, shadow: 0, fuzz: 1.4 }] }),
   "making": () => ({
     width: 1400, height: 1500, background: "#B9A58A", surface: "linen", seed: 21,

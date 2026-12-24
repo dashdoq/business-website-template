@@ -109,6 +109,16 @@ export async function searchProducts(filters: ProductFilters, page: number, page
 export const listProducts = (condition: Prisma.ProductWhereInput, orderBy: Prisma.ProductOrderByWithRelationInput[], take: number) =>
   db.product.findMany({ where: { AND: [VISIBLE, condition] }, select: cardSelect, orderBy, take });
 
+/** The same kind of thing first, then pieces in the same yarn or colour, always by someone else. */
+export async function relatedProducts(p: { sellerId: string; categoryId: string | null; materialKeys: string[]; colors: string[] }, take = 4) {
+  const others = { sellerId: { not: p.sellerId }, inStock: true };
+  const order: Prisma.ProductOrderByWithRelationInput[] = [{ favoriteCount: "desc" }, { publishedAt: "desc" }];
+  const same = await listProducts({ ...others, categoryId: p.categoryId }, order, take);
+  if (same.length === take) return same;
+  const alike = { OR: [{ materialKeys: { hasSome: p.materialKeys } }, { colors: { hasSome: p.colors } }] };
+  return [...same, ...(await listProducts({ ...others, ...alike, id: { notIn: same.map((s) => s.id) } }, order, take - same.length))];
+}
+
 export const sellerCardSelect = {
   id: true, slug: true, shopName: true, country: true, city: true, tagline: true, story: true, avatarKey: true,
   ratingAverage: true, ratingCount: true,
@@ -146,3 +156,13 @@ export const favoriteIds = cache(async (userId: string | undefined): Promise<Set
   const rows = await db.favorite.findMany({ where: { userId }, select: { productId: true } });
   return new Set(rows.map((r) => r.productId));
 });
+
+let demo: { at: number; value: Promise<boolean> } | undefined;
+
+/** Example makers must never pass for real ones, so the site says so for as long as they exist. */
+export function hasDemoData(): Promise<boolean> {
+  if (!demo || Date.now() - demo.at > 60_000) {
+    demo = { at: Date.now(), value: db.user.findFirst({ where: { isDemo: true }, select: { id: true } }).then(Boolean, () => false) };
+  }
+  return demo.value;
+}

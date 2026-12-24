@@ -7,16 +7,9 @@ export function formatMoney(cents: number, locale = "en"): string {
 
 /** Accepts "48", "48.5", "48,50" and "1.250,00". Returns null when it is not an amount. */
 export function parseEuros(input: string): number | null {
-  let value = input.replace(/[€\s]/g, "");
-  if (!value) return null;
-  const decimal = value.match(/[.,](\d{1,2})$/);
-  if (decimal) {
-    value = `${value.slice(0, decimal.index).replace(/[.,]/g, "")}.${decimal[1]}`;
-  } else {
-    value = value.replace(/[.,]/g, "");
-  }
-  if (!/^\d+(\.\d{1,2})?$/.test(value)) return null;
-  return Math.round(Number(value) * 100);
+  const parts = input.replace(/[€\s]/g, "").match(/^(\d+|\d{1,3}(?:[.,]\d{3})+)(?:[.,](\d{1,2}))?$/);
+  if (!parts) return null;
+  return Number(parts[1]!.replace(/[.,]/g, "")) * 100 + Number((parts[2] ?? "").padEnd(2, "0"));
 }
 
 export const centsToInput = (cents: number) => (cents / 100).toFixed(2);

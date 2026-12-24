@@ -48,7 +48,7 @@ export default async function AdminOrder({ params }: { params: Promise<{ id: str
       </Panel>
       <Panel title="Money movements" description="Positive amounts are in the maker's favour.">
         <Table head={["When", "Type", "Amount", "Reference"]}>
-          {o.transactions.map((x) => <tr key={x.id}><td>{formatDate(x.createdAt, "en", true)}</td><td>{x.type.toLowerCase().replace(/_/g, " ")}</td><td className="tabular-nums">{formatMoney(x.amountCents)}</td><td className="text-sm break-all text-muted">{x.externalId}</td></tr>)}
+          {o.transactions.map((x) => <tr key={x.id}><td>{formatDate(x.createdAt, "en", true)}</td><td>{x.type.toLowerCase().replace(/_/g, " ")}</td><td>{formatMoney(x.amountCents)}</td><td className="text-sm break-all text-muted">{x.externalId}</td></tr>)}
         </Table>
       </Panel>
     </>

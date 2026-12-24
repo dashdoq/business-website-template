@@ -3,7 +3,7 @@ import { Link } from "@/components/link";
 
 export function Figures({ items }: { items: { label: string; value: ReactNode; note?: ReactNode; href?: string }[] }) {
   return (
-    <dl className="grid grid-cols-2 gap-x-8 gap-y-7 border-y border-line py-7 md:grid-cols-4">
+    <dl className="grid grid-cols-2 gap-x-8 gap-y-7 border-t border-line py-7 md:grid-cols-4">
       {items.map((i) => (
         <div key={i.label} className="flex flex-col">
           <dt className="text-muted">{i.href ? <Link href={i.href} className="link">{i.label}</Link> : i.label}</dt>
@@ -28,7 +28,7 @@ export function RankedBars({ title, items, empty }: { title: string; items: { la
               <span className="truncate" title={i.label}>{i.label}</span>
               <span className="flex items-center gap-2.5">
                 <span aria-hidden className="h-4 min-w-0.5 rounded-r-[4px] bg-terracotta" style={{ width: `${(i.value / top) * 75}%` }} />
-                <span className="tabular-nums">{i.shown ?? i.value}</span>
+                <span>{i.shown ?? i.value}</span>
               </span>
             </li>
           ))}

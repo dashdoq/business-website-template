@@ -34,7 +34,7 @@ export function ColumnChart({ title, unit = "count", points, valueLabel, periodL
     <figure>
       <figcaption className="font-semibold">{title}</figcaption>
       <div className="mt-5 flex gap-3">
-        <div aria-hidden className="relative h-52 w-12 shrink-0 text-right text-sm text-muted tabular-nums">
+        <div aria-hidden className="relative h-52 w-12 shrink-0 text-right text-sm text-muted">
           {[4, 3, 2, 1, 0].map((n) => (
             <span key={n} className="absolute right-0 translate-y-1/2 leading-none" style={{ bottom: `${n * 25}%` }}>{tick(step * n)}</span>
           ))}
@@ -67,7 +67,7 @@ export function ColumnChart({ title, unit = "count", points, valueLabel, periodL
           <div aria-hidden className="mt-2 flex text-sm text-muted">
             {points.map((p, i) => (
               <span key={p.label} className="relative h-5 min-w-0 flex-1">
-                {i % every === 0 && <span className="absolute left-0 whitespace-nowrap">{p.label}</span>}
+                {i % every === 0 && <span className={cn("absolute left-0 whitespace-nowrap", (i / every) % 2 === 1 && "max-sm:hidden")}>{p.label}</span>}
               </span>
             ))}
           </div>

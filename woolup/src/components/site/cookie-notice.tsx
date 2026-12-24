@@ -34,21 +34,23 @@ export function CookieNotice() {
   const consent = useConsent();
   if (consent !== null) return null;
   return (
-    <section aria-label={t("Cookie choices")} className="fixed inset-x-3 bottom-3 z-50 rounded-md bg-white p-5 shadow-2xl ring-1 ring-line sm:left-auto sm:max-w-md">
-      <h2 className="font-sans text-lg font-bold">{t("May we remember what you looked at?")}</h2>
-      <p className="mt-1.5 text-[0.9688rem] text-muted">
+    <section aria-label={t("Cookie choices")} className="fixed inset-x-0 bottom-0 z-50 border-t border-charcoal/25 bg-white px-5 py-4 lg:py-3">
+      <div className="mx-auto max-w-[76rem] items-center gap-10 lg:flex">
+      <p className="text-[0.9375rem] leading-snug text-muted">
+        <strong className="text-charcoal">{t("May we remember what you looked at?")}</strong>{" "}
         {t("Your cart and login need essential cookies. With your permission we also keep your recently viewed pieces, on this device only. We don't use advertising cookies.")}{" "}
         <Link href="/cookies" className="link">
           {t("Read more")}
         </Link>
       </p>
-      <div className="mt-4 grid grid-cols-2 gap-3">
+      <div className="mt-3 grid shrink-0 grid-cols-2 gap-3 lg:mt-0">
         <Button variant="secondary" onClick={() => setConsent("essential")}>
           {t("Essential only")}
         </Button>
         <Button variant="secondary" onClick={() => setConsent("all")}>
           {t("Allow")}
         </Button>
+      </div>
       </div>
     </section>
   );
