@@ -1,18 +1,17 @@
 /**
  * Collects every English text the public site can show and adds the missing ones to messages/<language>.json.
  *   npm run i18n:extract            update the files (existing translations are kept)
- *   npm run i18n:extract -- --check only report; fails when a switched-on language is incomplete
+ *   npm run i18n:extract -- --check             only report; fails when a switched-on language is incomplete
+ *   npm run i18n:extract -- --check --prelaunch the same, but only for the texts the pre-launch site shows
  */
 import { globSync, readFileSync, writeFileSync } from "node:fs";
 import ts from "typescript";
 import { DEFAULT_LOCALE, LOCALES } from "../src/i18n/config";
 
-const texts = new Set<string>();
-const pluralForms = new Set<string>();
 const lists = new Map<string, ts.Expression>();
-const listsInUse = new Set<string>();
-/** Lists that reach `t()` through data from the database, so the code alone doesn't show the link. */
-for (const name of ["SIZES", "DEFAULT_CATEGORIES"]) listsInUse.add(name);
+let texts = new Set<string>();
+let pluralForms = new Set<string>();
+let listsInUse = new Set<string>();
 
 const isText = (node: ts.Node | undefined): node is ts.StringLiteralLike => !!node && ts.isStringLiteralLike(node);
 /** Rules out status names such as "IN_PRODUCTION" and the drawings of the badge patterns. */
@@ -67,14 +66,31 @@ function visit(node: ts.Node) {
   ts.forEachChild(node, visit);
 }
 
+/** `known` are lists that reach `t()` through data from the database, so the code alone doesn't show the link. */
+function collect(patterns: string[], known: string[]) {
+  texts = new Set();
+  pluralForms = new Set();
+  listsInUse = new Set(known);
+  for (const file of globSync(patterns, { exclude: ["src/generated/**", "src/app/admin/**"] })) {
+    visit(ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true));
+  }
+  for (const name of listsInUse) {
+    const list = lists.get(name);
+    if (list) collectText(list);
+  }
+  return { texts, pluralForms };
+}
+
 // The administration and the legal pages are English only.
-for (const file of globSync("src/**/*.{ts,tsx}", { exclude: ["src/generated/**", "src/app/admin/**"] })) {
-  visit(ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true));
-}
-for (const name of listsInUse) {
-  const list = lists.get(name);
-  if (list) collectText(list);
-}
+const everything = collect(["src/**/*.{ts,tsx}"], ["SIZES", "DEFAULT_CATEGORIES"]);
+/** What a visitor or an administrator logging in can meet before the marketplace opens. */
+const prelaunch = collect(
+  [
+    "src/app/{layout,error,not-found}.tsx", "src/app/(public)/page.tsx", "src/app/(public)/{join,contact}/**/*.{ts,tsx}", "src/app/(public)/(auth)/{login,forgot-password,reset-password}/page.tsx",
+    "src/components/{landing,brand,site}/**/*.{ts,tsx}", "src/components/ui/{form,action-button}.tsx", "src/lib/{fields,badges}.ts", "src/server/{preregistration,spam,rate-limit,run-action}.ts",
+  ],
+  ["DEFAULT_CATEGORIES"],
+);
 
 const check = process.argv.includes("--check");
 let incomplete = false;
@@ -84,10 +100,12 @@ for (const { code, name, enabled } of LOCALES) {
   const current = JSON.parse(readFileSync(file, "utf8")) as Record<string, string>;
   // Polish, for example, has separate forms for 2 and for 5 pieces.
   const extra = new Intl.PluralRules(code).resolvedOptions().pluralCategories.filter((rule) => rule !== "one" && rule !== "other");
-  const keys = [...texts, ...[...pluralForms].flatMap((form) => extra.map((rule) => `${form}|${rule}`))].filter(Boolean).sort((a, b) => a.localeCompare(b, "en"));
-  const missing = keys.filter((key) => !current[key]).length;
-  if (enabled && missing) incomplete = true;
-  console.log(`${name.padEnd(12)} ${keys.length - missing} of ${keys.length} texts translated${enabled ? "" : " (language is off)"}`);
+  const keysOf = (part: typeof everything) =>
+    [...part.texts, ...[...part.pluralForms].flatMap((form) => extra.map((rule) => `${form}|${rule}`))].filter(Boolean).sort((a, b) => a.localeCompare(b, "en"));
+  const [keys, early] = [keysOf(everything), keysOf(prelaunch)];
+  const missing = (list: string[]) => list.filter((key) => !current[key]).length;
+  if (enabled && missing(process.argv.includes("--prelaunch") ? early : keys)) incomplete = true;
+  console.log(`${name.padEnd(12)} pre-launch ${early.length - missing(early)} of ${early.length}, everything ${keys.length - missing(keys)} of ${keys.length}${enabled ? "" : " (language is off)"}`);
   if (!check) writeFileSync(file, `${JSON.stringify(Object.fromEntries(keys.map((key) => [key, current[key] ?? ""])), null, 2)}\n`);
 }
 if (check && incomplete) process.exitCode = 1;

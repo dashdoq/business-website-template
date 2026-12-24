@@ -3,6 +3,7 @@ import { env } from "@/lib/env";
 import { createToken, hashToken, sign, signatureMatches } from "./crypto";
 import { db } from "./db";
 import { sendEmail } from "./email";
+import { toCsv } from "./preregistration";
 
 export const unsubscribeUrl = (id: string) => `${env().APP_URL}/newsletter/unsubscribe?id=${id}&key=${sign("newsletter", id)}`;
 
@@ -35,9 +36,48 @@ export async function confirmSubscription(token: string): Promise<boolean> {
   return count > 0;
 }
 
-/** Deletes the address: after unsubscribing there is no reason to keep it. */
+/**
+ * Everyone who agreed to hear from us: newsletter subscribers with a confirmed address, members
+ * who ticked the box in their account, and registered makers who gave the separate consent.
+ */
+export async function newsletterAudience() {
+  const [subscribers, users, makers] = await Promise.all([
+    db.newsletterSubscriber.findMany({ where: { confirmedAt: { not: null }, unsubscribedAt: null } }),
+    db.user.findMany({ where: { marketingConsentAt: { not: null }, emailVerifiedAt: { not: null }, suspendedAt: null, deletedAt: null, isDemo: false }, select: { id: true, email: true, name: true, locale: true, marketingConsentAt: true } }),
+    db.preRegistration.findMany({ where: { marketingConsentAt: { not: null }, confirmedAt: { not: null }, isDemo: false }, select: { id: true, email: true, firstName: true, locale: true, marketingConsentAt: true } }),
+  ]);
+  const people = [
+    ...users.map((u) => ({ id: u.id, email: u.email, name: u.name, locale: u.locale, source: "Member", since: u.marketingConsentAt! })),
+    ...makers.map((m) => ({ id: m.id, email: m.email, name: m.firstName, locale: m.locale, source: "Registered maker", since: m.marketingConsentAt! })),
+    ...subscribers.map((s) => ({ id: s.id, email: s.email, name: "", locale: s.locale, source: "Newsletter form", since: s.confirmedAt! })),
+  ];
+  // Someone can be in all three; one letter each is enough.
+  const unique = new Map<string, (typeof people)[number]>();
+  for (const person of people) if (!unique.has(person.email)) unique.set(person.email, person);
+  return [...unique.values()].sort((a, b) => b.since.getTime() - a.since.getTime());
+}
+
+export async function newsletterCsv(): Promise<string> {
+  return toCsv([
+    ["Email", "Name", "Language", "Agreed through", "Agreed at", "Unsubscribe link"],
+    ...(await newsletterAudience()).map((p) => [p.email, p.name, p.locale, p.source, p.since.toISOString(), unsubscribeUrl(p.id)]),
+  ]);
+}
+
+/** Withdraws every consent given for this address and deletes it from the newsletter list. */
+export async function stopLetters(email: string): Promise<void> {
+  await db.$transaction([
+    db.newsletterSubscriber.deleteMany({ where: { email } }),
+    db.user.updateMany({ where: { email }, data: { marketingConsentAt: null } }),
+    db.preRegistration.updateMany({ where: { email, marketingConsentAt: { not: null } }, data: { marketingConsentAt: null, marketingConsentWithdrawnAt: new Date() } }),
+  ]);
+}
+
+/** `id` belongs to any of the three lists, so one kind of link works for everybody. */
 export async function unsubscribe(id: string, key: string): Promise<boolean> {
   if (!signatureMatches("newsletter", id, key)) return false;
-  await db.newsletterSubscriber.deleteMany({ where: { id } });
+  const select = { where: { id }, select: { email: true } };
+  const person = (await db.newsletterSubscriber.findUnique(select)) ?? (await db.user.findUnique(select)) ?? (await db.preRegistration.findUnique(select));
+  if (person) await stopLetters(person.email);
   return true;
 }

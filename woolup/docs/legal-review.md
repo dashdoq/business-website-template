@@ -15,7 +15,7 @@ Which national rules apply also depends on where the company is based and which 
 | Record of processing | Not included | Must be written (GDPR article 30) |
 | Cookies | Only necessary ones by default. "Recently seen" waits for permission | Whether each one is really exempt from consent in your target countries |
 | Name | Not checked | Trademark search for "woolup" in the EU, and domain names |
-| Newsletter | Double opt-in, one-click way out | National rules on email advertising |
+| Newsletter | Double opt-in, one list of everyone who agreed (Administration, Newsletter) with a personal unsubscribe link per address | National rules on email advertising |
 
 ## Before opening the marketplace (phase 2)
 

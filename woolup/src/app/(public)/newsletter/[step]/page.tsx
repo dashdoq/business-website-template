@@ -27,7 +27,7 @@ export default async function NewsletterPage({ params, searchParams }: Props) {
   if (step === "done") return <SimplePage title={t("You're subscribed")} intro={<p>{t("The next letter will find its way to you.")}</p>} />;
   if (step === "unsubscribe") {
     return (
-      <SimplePage title={t("Unsubscribe")} intro={<p>{t("We'll stop writing to you and delete your address.")}</p>}>
+      <SimplePage title={t("Unsubscribe")} intro={<p>{t("We'll take your address off our newsletter list. If you have an account or a registration, that stays.")}</p>}>
         <ActionButton action={unsubscribeNewsletter} fields={{ id, key }}>{t("Unsubscribe")}</ActionButton>
       </SimplePage>
     );

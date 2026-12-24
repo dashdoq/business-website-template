@@ -17,7 +17,7 @@ const SELLER = [
 ];
 const ADMINISTRATION = [
   "/admin", "/admin/registrations", "/admin/launch", "/admin/users", "/admin/makers", "/admin/verification", "/admin/badges", "/admin/products", "/admin/orders", "/admin/orders/{order}", "/admin/disputes", "/admin/reports",
-  "/admin/commission", "/admin/homepage", "/admin/collections", "/admin/categories", "/admin/statistics", "/admin/tax-report", "/admin/audit",
+  "/admin/commission", "/admin/newsletter", "/admin/homepage", "/admin/collections", "/admin/categories", "/admin/statistics", "/admin/tax-report", "/admin/audit",
 ];
 
 const ids: Record<string, string> = {};

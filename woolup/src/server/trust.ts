@@ -8,7 +8,7 @@ import { audit } from "./audit";
 import { refreshSellerStanding } from "./badges";
 import { db, type Tx } from "./db";
 import { sendEmail } from "./email";
-import { grossOf, refundLocked, releasePayout, withMoneyLock } from "./orders";
+import { DISPUTE_WINDOW_DAYS, grossOf, refundLocked, releasePayout, withMoneyLock } from "./orders";
 
 // ───────────────────────── Reviews ─────────────────────────
 
@@ -37,8 +37,6 @@ export async function replyToReview(sellerId: string, reviewId: string, body: st
 }
 
 // ───────────────────────── Disputes ─────────────────────────
-
-const DISPUTE_WINDOW_DAYS = 30;
 
 export const canDispute = (so: { status: string; completedAt: Date | null; refundedCents: number; itemsCents: number; shippingCents: number; disputes: { status: string }[] }) =>
   ["NEW", "IN_PRODUCTION", "SHIPPED", "COMPLETED"].includes(so.status) &&

@@ -55,11 +55,11 @@ A piece is reserved when the buyer goes to pay: `UPDATE … SET quantity = quant
 
 The English text is the key: `t("Add to cart")`. A missing translation shows English. To add a language:
 
-1. `npm run i18n:extract` updates `messages/<language>.json` with all texts, still empty.
+1. `npm run i18n:extract` adds missing texts to `messages/<language>.json`, still empty, and shows how much is translated: for the pre-launch site and for everything.
 2. Translate the file and let a native speaker check it. Keep `{placeholders}`.
 3. Set `enabled: true` for the language in `src/i18n/config.ts`.
 
-The language then has its own addresses (`/nl/shop`), appears in the footer and is linked with `hreflang`. Dutch, French, German, Spanish, Italian and Polish are prepared; for another one, add it to `config.ts` and `catalogues.ts`. The administration is in English. The legal pages are too, and need a lawyer's translation per country. What makers write is shown in their own words.
+The language then has its own addresses (`/nl/shop`), appears in the footer and is linked with `hreflang`. Dutch, French, German, Spanish, Italian and Polish have a draft translation of everything the pre-launch site shows, emails included, so a language can go live before the marketplace does. The drafts were written by an AI and are switched off until a native speaker has read them. `npm run i18n:extract -- --check --prelaunch` fails if a switched-on language still misses a pre-launch text. For another language, add it to `config.ts` and `catalogues.ts`. The administration is in English. The legal pages are too, and need a lawyer's translation per country. What makers write is shown in their own words.
 
 ## Design
 

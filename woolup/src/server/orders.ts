@@ -20,6 +20,9 @@ export type SellerOrderDetails = Prisma.SellerOrderGetPayload<{ include: typeof 
 
 export const grossOf = (so: { itemsCents: number; shippingCents: number }) => so.itemsCents + so.shippingCents;
 
+/** How long after delivery a buyer can still report a problem. */
+export const DISPUTE_WINDOW_DAYS = 30;
+
 /** What the maker is owed after refunds, with commission charged only on what was kept. */
 export function payoutFor(so: { itemsCents: number; shippingCents: number; refundedCents: number; commissionBps: number }): number {
   const kept = grossOf(so) - so.refundedCents;
@@ -89,8 +92,28 @@ export async function completeOrder(id: string, how: "RECEIVED" | "AUTO_COMPLETE
     if (open) throw new UserError("There is an open problem report on this order. It has to be resolved first.");
     await transition(id, "SHIPPED", { status: "COMPLETED", completedAt: new Date(), payoutStatus: "READY" }, { type: how }, tx);
   });
-  await refreshSellerStanding((await load(id)).sellerId);
+  const so = await load(id);
+  await refreshSellerStanding(so.sellerId);
   await releasePayout(id);
+
+  await notifyBuyer(so, (t) => ({
+    subject: t("How is your new piece?"),
+    heading: t("Enjoy it for many winters"),
+    paragraphs: [
+      ...(how === "AUTO_COMPLETED" ? [t("You didn't report a problem with your order, so we've marked it as received and paid the maker.")] : []),
+      t("A few words from you help {shop} more than anything else. You can write a review on the page of your order.", { shop: so.seller.shopName }),
+      t("If something turns out to be wrong after all, you can report it there for another {days} days.", { days: DISPUTE_WINDOW_DAYS }),
+    ],
+  }));
+  const { user } = so.seller;
+  const { t } = translatorFor(user.locale);
+  const { payoutStatus } = await db.sellerOrder.findUniqueOrThrow({ where: { id }, select: { payoutStatus: true } });
+  await sendEmail(user.email, {
+    subject: t("Order {number} is complete", { number: so.order.number }),
+    heading: t("{amount} is yours", { amount: formatMoney(payoutFor(so), user.locale) }),
+    paragraphs: [payoutStatus === "PAID" ? t("The buyer has your parcel and we've transferred your share.") : t("The buyer has your parcel. We transfer your share as soon as your payout account is ready.")],
+    button: { label: t("See my earnings"), url: `${env().APP_URL}/dashboard/earnings` },
+  });
 }
 
 /** The maker can't deliver: full refund, and the pieces go back on sale. */

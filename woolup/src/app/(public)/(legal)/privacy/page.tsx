@@ -22,6 +22,9 @@ export default async function PrivacyPage() {
         <li><strong>How long:</strong> unconfirmed registrations are deleted after 7 days. Confirmed registrations stay until you open a shop or remove them, and at most 24 months.</li>
       </ul>
 
+      <h2>When you ask for our newsletter</h2>
+      <p>We store your email address and when you confirmed it, on the basis of your consent. Every letter has a link to stop. We then delete your address from the list. Addresses that are never confirmed are deleted after 7 days.</p>
+
       {market && (
         <>
           <h2>When you buy</h2>

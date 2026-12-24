@@ -88,13 +88,15 @@ describe("checkout", () => {
 
 describe("after the sale", () => {
   it("pays the maker their share once the buyer has the parcel", async () => {
-    const { id } = await paidOrder();
+    const { id, buyer, seller } = await paidOrder();
     expect(await read(id)).toMatchObject({ payoutStatus: "ON_HOLD" });
     await expect(completeOrder(id, "RECEIVED")).rejects.toThrow();
     await shipOrder(id, noTracking);
     await completeOrder(id, "RECEIVED");
     expect(await read(id)).toMatchObject({ status: "COMPLETED", payoutStatus: "PAID", payoutCents: 10_900 - 1_090 });
     expect(await ledger(id)).toBe(0);
+    expect(mailTo(buyer.email).at(-1)!.subject).toContain("How is your new piece");
+    expect(mailTo(seller.user.email).at(-1)!.text).toContain("transferred your share");
   });
 
   it("never pays out twice", async () => {

@@ -61,7 +61,9 @@ export async function activateInvitation(token: string, input: z.output<typeof a
     });
     if (!count) throw new UserError("This invitation was already used. Log in instead.");
     const user = await createUser({ name: invitation.firstName, email: invitation.email, password: input.password, country: invitation.country, locale: invitation.locale, verified: true }, tx);
-    await tx.preRegistration.update({ where: { id: invitation.id }, data: { activatedUserId: user.id } });
+    await tx.preRegistration.update({ where: { id: invitation.id }, data: { activatedUserId: user.id, marketingConsentAt: null } });
+    // From now on this choice lives in the account settings, and moves along if the address changes.
+    if (invitation.marketingConsentAt) await tx.user.update({ where: { id: user.id }, data: { marketingConsentAt: invitation.marketingConsentAt } });
     const seller = await createShop({ userId: user.id, shopName: input.shopName, country: invitation.country, sellerType: input.sellerType, founding: true, story: invitation.introduction }, tx);
     return { user, seller };
   });

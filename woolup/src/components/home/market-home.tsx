@@ -9,6 +9,7 @@ import { getT } from "@/i18n/server";
 import { cn } from "@/lib/cn";
 import { countryName } from "@/lib/countries";
 import { mediaUrl } from "@/lib/media";
+import { getCurrentUser } from "@/server/auth";
 import { VISIBLE, activeCategories, cardSelect, listProducts, sellerCardSelect } from "@/server/catalog";
 import { db } from "@/server/db";
 import { getSettings } from "@/server/settings";
@@ -26,6 +27,8 @@ export async function MarketHome() {
     db.collection.findMany({ where: { active: true }, orderBy: { position: "asc" }, take: 2, include: { products: { where: { product: VISIBLE }, orderBy: { position: "asc" }, take: 4, include: { product: { select: cardSelect } } } } }),
     db.sellerProfile.findFirst({ where: { status: "ACTIVE", story: { not: null }, products: { some: { status: "PUBLISHED" } } }, orderBy: [{ featuredAt: { sort: "desc", nulls: "last" } }, { createdAt: "asc" }], select: sellerCardSelect }),
   ]);
+  const user = await getCurrentUser();
+  const followed = user ? await listProducts({ inStock: true, seller: { followers: { some: { userId: user.id } } } }, [{ publishedAt: "desc" }], 4) : [];
   const categoryImages = await db.product.findMany({
     where: { ...VISIBLE, categoryId: { in: categories.map((c) => c.id) } },
     distinct: ["categoryId"],
@@ -41,8 +44,8 @@ export async function MarketHome() {
         </div>
         <Container className="relative -mt-24 md:absolute md:inset-0 md:mt-0 md:flex md:items-center">
           <div className="sewn-label max-w-xl rounded-sm bg-ivory px-7 py-10 sm:px-11 md:py-13">
-            <h1 className="text-title">{home.heroTitle}</h1>
-            <p className="mt-4 text-lg text-muted">{home.heroText}</p>
+            <h1 className="text-title">{t(home.heroTitle)}</h1>
+            <p className="mt-4 text-lg text-muted">{t(home.heroText)}</p>
             <form action="/shop" role="search" aria-label={t("Search")} className="mt-7 flex gap-2">
               <input name="q" type="search" maxLength={100} aria-label={t("Search handmade knitwear")} placeholder={t("A blue sweater, tiny mittens…")} className="field" />
               <button type="submit" className={buttonClass({}, "after:hidden")}>
@@ -79,6 +82,13 @@ export async function MarketHome() {
           {recent.length ? <ProductGrid products={recent} /> : <EmptyState title={t("The first pieces are on their way")}>{t("Makers are setting up their shops. Come back soon.")}</EmptyState>}
         </section>
 
+        {followed.length > 0 && (
+          <section aria-labelledby="followed-title">
+            <Heading id="followed-title" title={t("New from makers you follow")} href="/account/favorites" more={t("Makers you follow")} />
+            <ProductGrid products={followed} />
+          </section>
+        )}
+
         {featured.length > 0 && (
           <section aria-labelledby="featured-title">
             <Heading id="featured-title" title={t("Chosen by our team")} />
@@ -91,8 +101,8 @@ export async function MarketHome() {
         <section className="mt-24 bg-moss text-ivory md:mt-32">
           <Container className="grid items-center gap-10 py-16 md:grid-cols-12 md:py-24">
             <div className="md:col-span-5">
-              <h2 className="text-title">{home.storyTitle}</h2>
-              <p className="mt-4 text-ivory/85">{home.storyText}</p>
+              <h2 className="text-title">{t(home.storyTitle)}</h2>
+              <p className="mt-4 text-ivory/85">{t(home.storyText)}</p>
               <ButtonLink href="/makers" variant="secondary" className="mt-7 border-ivory/70 text-ivory hover:border-ivory hover:bg-ivory hover:text-moss">{t("Meet the makers")}</ButtonLink>
             </div>
             <figure className="md:col-span-6 md:col-start-7">

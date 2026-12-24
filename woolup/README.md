@@ -63,7 +63,7 @@ Use Stripe **test mode** keys (`sk_test_…`) until the day you open. All settin
 | `npm run db:seed` | Add missing categories. Safe to repeat. |
 | `npm run db:demo`, `npm run db:demo:clear` | Add or remove the example content |
 | `npm run admin:create` | Create an administrator or give an existing account a new password |
-| `npm run i18n:extract` | Add new texts to the translation files |
+| `npm run i18n:extract` | Add new texts to the translation files and show how far each language is |
 | `npm run images:generate`, `npm run images:social` | Draw the knitted illustrations and the picture for shared links |
 
 ### Tests

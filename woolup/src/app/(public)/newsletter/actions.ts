@@ -31,6 +31,6 @@ export async function confirmNewsletter(_: FormState, form: FormData): Promise<F
 export async function unsubscribeNewsletter(_: FormState, form: FormData): Promise<FormState> {
   return runAction(async () => {
     if (!(await unsubscribe(String(form.get("id") ?? ""), String(form.get("key") ?? "")))) throw new UserError("This link is no longer valid.");
-    return { message: "You're unsubscribed and your address is deleted." };
+    return { message: "You're unsubscribed. We won't send you any more letters." };
   });
 }

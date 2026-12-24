@@ -3,6 +3,7 @@ vi.mock("@/server/email", async () => (await import("./factory")).emailMock());
 
 import { randomUUID } from "node:crypto";
 import { db } from "@/server/db";
+import { confirmSubscription, newsletterAudience, newsletterCsv, requestSubscription, unsubscribe, unsubscribeUrl } from "@/server/newsletter";
 import { confirm, exportCsv, invite, preRegistrationSchema, register, withdraw } from "@/server/preregistration";
 import { activateInvitation, activateSchema } from "@/server/sellers";
 import { mailTo } from "./factory";
@@ -16,6 +17,28 @@ async function confirmed(email = newEmail()) {
   await register(input(email), "en");
   return (await confirm(param(mailTo(email).at(-1)!.url, "token")))!;
 }
+
+describe("newsletter", () => {
+  it("lists everyone who agreed once, and one click stops all letters to that address", async () => {
+    const email = newEmail();
+    await register(input(email, { marketing: "on" }), "en");
+    await requestSubscription(email, "en");
+    const mine = async () => (await newsletterAudience()).filter((p) => p.email === email);
+    expect(await mine()).toHaveLength(0);
+    const [first, second] = mailTo(email);
+    await confirm(param(first!.url, "token"));
+    await confirmSubscription(param(second!.url, "token"));
+    expect(await mine()).toMatchObject([{ source: "Registered maker", name: "Nora" }]);
+
+    const link = unsubscribeUrl((await mine())[0]!.id);
+    expect(await newsletterCsv()).toContain(link);
+    expect(await unsubscribe(param(link, "id"), "wrong")).toBe(false);
+    expect(await mine()).toHaveLength(1);
+    expect(await unsubscribe(param(link, "id"), param(link, "key"))).toBe(true);
+    expect(await mine()).toHaveLength(0);
+    expect(await db.preRegistration.count({ where: { email, status: "CONFIRMED" } })).toBe(1);
+  });
+});
 
 describe("maker registration", () => {
   it("counts only after the email address is confirmed", async () => {

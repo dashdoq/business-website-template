@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { msg } from "@/lib/errors";
 import { env } from "@/lib/env";
 import { db } from "./db";
 
@@ -18,17 +19,18 @@ const schemas = {
     topRatedMinAverage: z.number().min(1).max(5).default(4.8),
     experiencedMinSales: z.number().int().min(1).default(25),
   }),
+  // The texts below are translated; once an administrator writes their own, every language shows that.
   home: z.object({
-    heroTitle: z.string().default("Knitted by someone, for someone."),
+    heroTitle: z.string().default(msg("Knitted by someone, for someone.")),
     heroText: z
       .string()
-      .default("Sweaters, mittens, blankets and small wonders, made by hand by people across the European Union."),
+      .default(msg("Sweaters, mittens, blankets and small wonders, made by hand by people across the European Union.")),
     heroImage: z.string().default("/images/hero-market.webp"),
-    storyTitle: z.string().default("Every piece starts with a person"),
+    storyTitle: z.string().default(msg("Every piece starts with a person")),
     storyText: z
       .string()
       .default(
-        "Behind each listing is someone with a favourite chair, a basket of yarn and a way of doing things. Read their story before you choose.",
+        msg("Behind each listing is someone with a favourite chair, a basket of yarn and a way of doing things. Read their story before you choose."),
       ),
   }),
 } as const;

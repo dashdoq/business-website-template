@@ -12,6 +12,7 @@ import { checkCredentials, requireUser, signIn, signOut, type CurrentUser } from
 import { hashPassword } from "@/server/crypto";
 import { db, isUniqueViolation } from "@/server/db";
 import { sendEmail } from "@/server/email";
+import { stopLetters } from "@/server/newsletter";
 import { completeOrder } from "@/server/orders";
 import { deleteAccount } from "@/server/privacy";
 import { limitBy } from "@/server/rate-limit";
@@ -29,7 +30,8 @@ export async function saveSettings(_: FormState, form: FormData): Promise<FormSt
   return runAction(async () => {
     const user = await requireUser();
     const { marketing, ...input } = parseForm(settingsSchema, form);
-    await db.user.update({ where: { id: user.id }, data: { ...input, marketingConsentAt: marketing ? (user.marketingConsentAt ?? new Date()) : null } });
+    await db.user.update({ where: { id: user.id }, data: { ...input, ...(marketing && !user.marketingConsentAt ? { marketingConsentAt: new Date() } : {}) } });
+    if (!marketing && user.marketingConsentAt) await stopLetters(user.email);
     revalidatePath("/", "layout");
     return { message: "Saved." };
   });

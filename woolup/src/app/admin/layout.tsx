@@ -22,7 +22,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         { items: [{ href: "/admin", label: "Overview", exact: true }, { href: "/admin/registrations", label: "Maker registrations" }, { href: "/admin/launch", label: "Launch controls" }] },
         {
           title: "People",
-          items: [{ href: "/admin/users", label: "Users" }, { href: "/admin/makers", label: "Makers" }, { href: "/admin/verification", label: "Verification", count: verification }, { href: "/admin/badges", label: "Badge rules" }],
+          items: [{ href: "/admin/users", label: "Users" }, { href: "/admin/makers", label: "Makers" }, { href: "/admin/verification", label: "Verification", count: verification }, { href: "/admin/badges", label: "Badge rules" }, { href: "/admin/newsletter", label: "Newsletter" }],
         },
         {
           title: "Trade",
