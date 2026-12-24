@@ -8,7 +8,8 @@ import { MAX_UPLOAD_BYTES, mediaUrl, storeImage } from "@/server/storage";
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   const { t } = translatorFor(user?.locale ?? "en");
-  if (!user?.seller || user.seller.status !== "ACTIVE") return Response.json({ error: t("Log in to your shop to add photos.") }, { status: 401 });
+  const mayUpload = user && (user.role === "ADMIN" || user.seller?.status === "ACTIVE");
+  if (!mayUpload) return Response.json({ error: t("Log in to your shop to add photos.") }, { status: 401 });
   if (Number(request.headers.get("content-length") ?? 0) > MAX_UPLOAD_BYTES + 100_000) {
     return Response.json({ error: t("This photo is larger than 12 MB. Choose a smaller one.") }, { status: 413 });
   }
@@ -18,7 +19,10 @@ export async function POST(request: Request) {
     const file = form.get("file");
     if (!(file instanceof File)) throw new UserError("Choose a photo first.");
     const visibility = form.get("visibility") === "private" ? "private" : "public";
-    const image = await storeImage(Buffer.from(await file.arrayBuffer()), { ownerId: user.seller.id, visibility });
+    // Homepage and collection pictures belong to the site, not to anyone's shop.
+    const ownerId = form.get("scope") === "site" && user.role === "ADMIN" ? "site" : user.seller?.id;
+    if (!ownerId) throw new UserError("Log in to your shop to add photos.");
+    const image = await storeImage(Buffer.from(await file.arrayBuffer()), { ownerId, visibility });
     return Response.json({ ...image, url: mediaUrl(image.key) });
   } catch (error) {
     if (error instanceof UserError) return Response.json({ error: t(error.message, error.vars) }, { status: 400 });

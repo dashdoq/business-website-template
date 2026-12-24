@@ -52,7 +52,7 @@ export const productSchema = z.object({
   shippingProfileId: optionalText(40),
   images: json(z.array(z.object({ key: z.string().max(200), alt: z.string().max(200).default(""), width: z.number().int(), height: z.number().int() })).max(MAX_PHOTOS)),
   variants: json(
-    z.array(z.object({ id: z.string().max(40).optional(), size: z.string().trim().min(1).max(40), measurements: z.string().trim().max(300).default(""), quantity: z.number().int().min(0).max(999) })).min(1).max(20),
+    z.array(z.object({ id: z.string().max(40).optional(), size: z.string().trim().min(1).max(40), measurements: z.string().trim().max(300).default(""), quantity: z.number().int().min(0).max(999), was: z.number().int().optional() })).min(1).max(20),
   ),
 });
 export type ProductInput = z.output<typeof productSchema>;
@@ -96,8 +96,17 @@ export async function saveProduct(sellerId: string, id: string | null, input: Pr
     await tx.productVariant.deleteMany({ where: { productId: current.id, id: { notIn: keep } } });
     for (const [position, v] of variants.entries()) {
       const row = { size: v.size, measurements: v.measurements || null, quantity: v.quantity, position };
-      if (v.id && keep.includes(v.id)) await tx.productVariant.update({ where: { id: v.id }, data: row });
-      else await tx.productVariant.create({ data: { ...row, productId: current.id } });
+      if (!v.id || !keep.includes(v.id)) {
+        await tx.productVariant.create({ data: { ...row, productId: current.id } });
+        continue;
+      }
+      const { quantity, ...rest } = row;
+      await tx.productVariant.update({ where: { id: v.id }, data: rest });
+      if (quantity === v.was) continue;
+      // Someone may have bought this size while the maker had the form open. Writing the old
+      // number back would sell the same piece twice, so stock only changes if it is still `was`.
+      const { count } = await tx.productVariant.updateMany({ where: { id: v.id, quantity: v.was }, data: { quantity } });
+      if (!count) throw new UserError("Stock for size {size} changed while you were editing, probably because of a sale. Reload the page and try again.", { size: v.size });
     }
     await syncStock([current.id], tx);
     return current.id;

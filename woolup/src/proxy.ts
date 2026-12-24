@@ -61,5 +61,5 @@ function contentSecurityPolicy(nonce: string): string {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|images/|icon\\.svg|apple-icon|favicon\\.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|images/|icon\\.svg|opengraph-image|apple-icon|favicon\\.ico).*)"],
 };
