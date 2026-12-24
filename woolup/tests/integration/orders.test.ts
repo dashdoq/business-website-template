@@ -5,7 +5,7 @@ import { expireOrder, markOrderPaid, placeOrder } from "@/server/checkout";
 import { db } from "@/server/db";
 import { runMaintenance } from "@/server/maintenance";
 import { cancelOrder, completeOrder, refund, releasePayout, shipOrder } from "@/server/orders";
-import { createReview, openDispute } from "@/server/trust";
+import { createReview, openDispute, withdraw } from "@/server/trust";
 import { ADDRESS, fillCart, mailTo, makeBuyer, makeProduct, makeSeller, orderByNumber, stockOf } from "./factory";
 
 const noTracking = { carrier: null, trackingNumber: null, trackingUrl: null };
@@ -131,6 +131,29 @@ describe("after the sale", () => {
     expect((await read(quiet.id)).status).toBe("COMPLETED");
     expect(await read(disputed.id)).toMatchObject({ status: "SHIPPED", payoutStatus: "ON_HOLD" });
     await expect(completeOrder(disputed.id, "RECEIVED")).rejects.toThrow();
+  });
+});
+
+describe("withdrawing", () => {
+  const recipient = (buyer: Awaited<ReturnType<typeof makeBuyer>>) => ({ ...buyer, locale: "en" });
+
+  it("lets a buyer withdraw from a trader's sale and confirms it by email", async () => {
+    const { id, buyer, order } = await paidOrder();
+    await db.sellerOrder.update({ where: { id }, data: { sellerType: "TRADER" } });
+    await withdraw(recipient(buyer), id, undefined);
+    expect(await db.dispute.findFirstOrThrow({ where: { sellerOrderId: id } })).toMatchObject({ reason: "WITHDRAWAL", status: "OPEN" });
+    const proof = mailTo(buyer.email).at(-1)!;
+    expect(proof.subject).toContain(order.number);
+    expect(proof.text).toContain("Test sweater");
+    expect(proof.text).toContain(String(new Date().getFullYear()));
+    await expect(withdraw(recipient(buyer), id, undefined)).rejects.toThrow();
+  });
+
+  it("doesn't offer it for private sales or to strangers", async () => {
+    const { id, buyer } = await paidOrder();
+    await expect(withdraw(recipient(buyer), id, undefined)).rejects.toThrow();
+    await db.sellerOrder.update({ where: { id }, data: { sellerType: "TRADER" } });
+    await expect(withdraw(recipient(await makeBuyer()), id, undefined)).rejects.toThrow();
   });
 });
 

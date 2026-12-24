@@ -1,9 +1,22 @@
 import type Stripe from "stripe";
+import StripeSdk from "stripe";
 import { daysFromNow } from "@/lib/dates";
 import { expireOrder, markOrderPaid } from "./checkout";
 import { db } from "./db";
 import { releaseDuePayouts } from "./orders";
 import { accountStatus, stripe } from "./payments";
+
+/** Stripe signs events of your own account and of the makers' accounts with different secrets. Returns null when none fits. */
+export function verifyStripeEvent(body: string, signature: string, secrets: string): Stripe.Event | null {
+  for (const secret of secrets.split(",").map((s) => s.trim()).filter(Boolean)) {
+    try {
+      return StripeSdk.webhooks.constructEvent(body, signature, secret);
+    } catch {
+      // Try the next one.
+    }
+  }
+  return null;
+}
 
 const idOf = (value: string | { id: string } | null | undefined) => (typeof value === "string" ? value : value?.id);
 

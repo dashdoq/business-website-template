@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { BadgePatch } from "@/components/brand/badge";
 import { Container } from "@/components/ui/layout";
-import { getT } from "@/i18n/server";
+import { alternates, getT } from "@/i18n/server";
 import { BADGES, BADGE_ORDER, ruleVars } from "@/lib/badges";
 import { getSettings } from "@/server/settings";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
-  return { title: t("What the badges mean"), alternates: { canonical: "/badges" } };
+  return { title: t("What the badges mean"), alternates: await alternates("/badges") };
 }
 
 export default async function BadgesPage() {

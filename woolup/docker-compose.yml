@@ -44,7 +44,13 @@ services:
   maintenance:
     image: curlimages/curl:8.11.1
     env_file: .env
-    command: sh -c 'while true; do sleep 300; curl -fsS -m 280 -X POST -H "Authorization: Bearer $$CRON_SECRET" http://app:3000/api/cron/maintenance || true; done'
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        while true; do
+          sleep 300
+          curl -fsS -m 280 -X POST -H "Authorization: Bearer $$CRON_SECRET" http://app:3000/api/cron/maintenance || true
+        done
     depends_on:
       app: { condition: service_healthy }
     restart: unless-stopped

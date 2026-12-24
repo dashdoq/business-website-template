@@ -71,10 +71,10 @@ export async function Landing() {
       </section>
 
       <Container className="grid gap-x-16 gap-y-8 pt-24 pb-24 md:grid-cols-12 md:pt-48 md:pb-32">
-        <h2 className="text-title md:col-span-8">
+        <h2 className="text-title md:col-span-7">
           {t("woolup is a marketplace for one thing only: knitwear made by hand, by people in the European Union.")}
         </h2>
-        <div className="space-y-4 md:col-span-7 md:col-start-6">
+        <div className="space-y-4 md:col-span-5 md:self-end md:pb-1.5">
           <p>{t("Somewhere in Tartu, Porto or Ghent, someone is finishing a sweater nobody will see. It took weeks, it's better than anything in the shops, and it will end up in a drawer because there is no good place to sell it.")}</p>
           <p>{t("We're building that place. No factory goods, no resellers. We open once enough makers have joined to fill it with work worth finding, and that is why we're starting with you.")}</p>
         </div>

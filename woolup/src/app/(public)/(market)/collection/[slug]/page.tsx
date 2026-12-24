@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { ProductGrid } from "@/components/shop/product-card";
 import { Container, EmptyState } from "@/components/ui/layout";
-import { getT } from "@/i18n/server";
+import { alternates, getT } from "@/i18n/server";
 import { VISIBLE, cardSelect } from "@/server/catalog";
 import { db } from "@/server/db";
 
@@ -17,7 +17,7 @@ const load = cache(async (slug: string) => {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const c = await load((await params).slug);
-  return { title: c.title, description: c.description ?? undefined, alternates: { canonical: `/collection/${c.slug}` } };
+  return { title: c.title, description: c.description ?? undefined, alternates: await alternates(`/collection/${c.slug}`) };
 }
 
 export default async function CollectionPage({ params }: Props) {

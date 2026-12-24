@@ -65,6 +65,28 @@ export async function openDispute(user: { id: string }, sellerOrderId: string, r
   await sendEmail(env().SUPPORT_EMAIL, { subject: "New dispute", heading: "A buyer opened a dispute", paragraphs: [reason, description], button: { label: "Open disputes", url: `${env().APP_URL}/admin/disputes` } });
 }
 
+/** Withdrawal from a purchase from a trader. The email is the proof the law asks for, so it states what was received and when. */
+export const canWithdraw = (so: Parameters<typeof canDispute>[0] & { sellerType: string }) => so.sellerType === "TRADER" && canDispute(so);
+
+export async function withdraw(user: { id: string; name: string; email: string; locale: string }, sellerOrderId: string, note: string | undefined): Promise<void> {
+  const so = await db.sellerOrder.findFirst({ where: { id: sellerOrderId, order: { buyerId: user.id } }, include: { disputes: true, items: true, order: true, seller: true } });
+  if (!so || !canWithdraw(so)) throw new UserError("You can't withdraw from this purchase here. Contact us if you still need help.");
+  const statement = `I withdraw from the purchase of: ${so.items.map((i) => i.title).join(", ")}. Order ${so.order.number}.`;
+  await openDispute(user, sellerOrderId, "WITHDRAWAL", note ? `${statement}\n\n${note}` : statement);
+  const { t } = translatorFor(user.locale);
+  const time = new Intl.DateTimeFormat(user.locale, { dateStyle: "long", timeStyle: "long", timeZone: "Europe/Brussels" }).format(new Date());
+  await sendEmail(user.email, {
+    subject: t("We received your withdrawal for order {number}", { number: so.order.number }),
+    heading: t("We received your withdrawal"),
+    paragraphs: [
+      t("On {time} we received this statement from {name}, and passed it on to {shop}:", { time, name: user.name, shop: so.seller.shopName }),
+      note ? `${statement} ${note}` : statement,
+      t("If the piece already arrived, send it back within 14 days. The maker will tell you where to."),
+    ],
+    button: { label: t("Open the order"), url: `${env().APP_URL}/account/orders/${so.order.number}` },
+  });
+}
+
 /** Buyer, maker or an administrator adds to the discussion. */
 export async function addDisputeMessage(user: { id: string; role: string }, disputeId: string, body: string): Promise<void> {
   const dispute = await db.dispute.findUnique({ where: { id: disputeId }, include: { sellerOrder: { include: { order: { include: { buyer: true } }, seller: { include: { user: true } } } } } });

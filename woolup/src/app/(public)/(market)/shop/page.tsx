@@ -5,7 +5,7 @@ import { ProductGrid } from "@/components/shop/product-card";
 import { ButtonLink } from "@/components/ui/button";
 import { Container, EmptyState } from "@/components/ui/layout";
 import { Pagination, readPage } from "@/components/ui/pagination";
-import { getT } from "@/i18n/server";
+import { alternates, getT } from "@/i18n/server";
 import { COLORS, FIBRES, PRODUCTION_TIMES, labelOf } from "@/lib/catalog";
 import { countryName, countryOptions } from "@/lib/countries";
 import { query } from "@/lib/query";
@@ -31,7 +31,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Params 
   return {
     title: category ? t("Handmade {category}", { category: t(category.name).toLowerCase() }) : t("Handmade knitwear"),
     description: category?.description ?? t("Sweaters, socks, mittens and blankets, knitted by hand by makers in the European Union."),
-    alternates: { canonical: `/shop${query({ category: category?.slug })}` },
+    alternates: await alternates(`/shop${query({ category: category?.slug })}`),
     // Endless filter combinations are useful to people, not to search engines.
     robots: onlyCategory ? undefined : { index: false },
   };

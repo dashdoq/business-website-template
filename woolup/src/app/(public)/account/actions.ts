@@ -16,7 +16,7 @@ import { completeOrder } from "@/server/orders";
 import { deleteAccount } from "@/server/privacy";
 import { limitBy } from "@/server/rate-limit";
 import { parseForm, runAction } from "@/server/run-action";
-import { createReview, openDispute } from "@/server/trust";
+import { createReview, openDispute, withdraw } from "@/server/trust";
 
 const settingsSchema = z.object({
   name: requiredText(msg("Enter your name."), 80),
@@ -122,9 +122,18 @@ export async function writeReview(_: FormState, form: FormData): Promise<FormSta
 }
 
 const problemSchema = z.object({
-  reason: z.enum(["NOT_RECEIVED", "NOT_AS_DESCRIBED", "DAMAGED", "WITHDRAWAL", "OTHER"], { error: msg("Choose a reason.") }),
+  reason: z.enum(["NOT_RECEIVED", "NOT_AS_DESCRIBED", "DAMAGED", "OTHER"], { error: msg("Choose a reason.") }),
   description: requiredText(msg("Describe what happened."), 3000),
 });
+
+export async function withdrawFromPurchase(_: FormState, form: FormData): Promise<FormState> {
+  return runAction(async () => {
+    const { user, id } = await ownOrder(form);
+    const { note } = parseForm(z.object({ note: z.string().max(1000).optional() }), form);
+    await withdraw(user, id, note || undefined);
+    revalidatePath("/account/orders", "layout");
+  });
+}
 
 export async function reportProblem(_: FormState, form: FormData): Promise<FormState> {
   return runAction(async () => {

@@ -3,7 +3,7 @@ import { MakerCard } from "@/components/shop/maker-card";
 import { FilterBar } from "@/components/ui/filter-bar";
 import { Container, EmptyState } from "@/components/ui/layout";
 import { Pagination, readPage } from "@/components/ui/pagination";
-import { getT } from "@/i18n/server";
+import { alternates, getT } from "@/i18n/server";
 import { countryName, isEuCountry } from "@/lib/countries";
 import { query } from "@/lib/query";
 import { sellerCardSelect } from "@/server/catalog";
@@ -14,7 +14,7 @@ const SIZE = 18;
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
-  return { title: t("Meet the makers"), description: t("The people behind the pieces: knitters from across the European Union, in their own words."), alternates: { canonical: "/makers" } };
+  return { title: t("Meet the makers"), description: t("The people behind the pieces: knitters from across the European Union, in their own words."), alternates: await alternates("/makers") };
 }
 
 export default async function Makers({ searchParams }: { searchParams: Promise<{ q?: string; country?: string; page?: string }> }) {

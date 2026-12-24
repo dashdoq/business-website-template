@@ -6,7 +6,7 @@ import { OpenShopFields } from "@/components/shop/open-shop-fields";
 import { ActionForm, SelectField, SubmitButton } from "@/components/ui/form";
 import { ButtonLink } from "@/components/ui/button";
 import { Container, Notice } from "@/components/ui/layout";
-import { getT } from "@/i18n/server";
+import { alternates, getT } from "@/i18n/server";
 import { countryOptions } from "@/lib/countries";
 import { getCurrentUser } from "@/server/auth";
 import { getSettings } from "@/server/settings";
@@ -14,7 +14,7 @@ import { openMyShop } from "../../activate/actions";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
-  return { title: t("Sell your knitting"), description: t("Open a free shop and sell your handmade knitwear to buyers in 27 countries. You pay a commission only when you sell."), alternates: { canonical: "/sell" } };
+  return { title: t("Sell your knitting"), description: t("Open a free shop and sell your handmade knitwear to buyers in 27 countries. You pay a commission only when you sell."), alternates: await alternates("/sell") };
 }
 
 export default async function SellPage() {

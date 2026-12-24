@@ -13,7 +13,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Facts } from "@/components/ui/facts";
 import { Container, EmptyState, Notice } from "@/components/ui/layout";
 import { Pagination, readPage } from "@/components/ui/pagination";
-import { getT } from "@/i18n/server";
+import { alternates, getT } from "@/i18n/server";
 import { sortBadges } from "@/lib/badges";
 import { countryName } from "@/lib/countries";
 import { mediaUrl } from "@/lib/media";
@@ -40,7 +40,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: t("{shop}, handmade knitwear from {country}", { shop: seller.shopName, country: countryName(seller.country, locale) }),
     description: (seller.tagline ?? seller.story ?? "").slice(0, 155) || undefined,
-    alternates: { canonical: `/maker/${seller.slug}` },
+    alternates: await alternates(`/maker/${seller.slug}`),
     robots: open ? undefined : { index: false },
   };
 }

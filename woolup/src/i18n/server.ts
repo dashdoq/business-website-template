@@ -14,6 +14,15 @@ export const getLocale = cache(async (): Promise<Locale> => {
 /** Path of the current request without its language prefix. */
 export const getRequestPath = cache(async () => (await headers()).get(PATH_HEADER) ?? "/");
 
+/** Tells search engines the address of this page and of its translations. */
+export async function alternates(path: string) {
+  const locales = enabledLocales();
+  return {
+    canonical: withLocale(await getLocale(), path),
+    languages: locales.length > 1 ? { ...Object.fromEntries(locales.map((l) => [l, withLocale(l, path)])), "x-default": path } : undefined,
+  };
+}
+
 export const translatorFor = (locale: string) => createTranslator(locale, catalogues[locale as Locale] ?? {});
 
 export const getT = cache(async () => {

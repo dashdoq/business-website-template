@@ -51,7 +51,8 @@ export async function SiteFooter() {
           </nav>
         ))}
       </Container>
-      <Container className="flex flex-wrap items-center justify-between gap-4 border-t border-ivory/15 py-6 text-[0.9375rem] text-ivory/75">
+      <Container>
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-ivory/15 py-6 text-[0.9375rem] text-ivory/75">
         <p>© {new Date().getFullYear()} woolup</p>
         {locales.length > 1 && (
           <ul className="flex gap-4" aria-label={t("Language")}>
@@ -64,6 +65,7 @@ export async function SiteFooter() {
             ))}
           </ul>
         )}
+        </div>
       </Container>
     </footer>
   );

@@ -1,17 +1,12 @@
 import { env } from "@/lib/env";
-import { stripe } from "@/server/payments";
-import { handleStripeEvent } from "@/server/stripe-webhook";
+import { handleStripeEvent, verifyStripeEvent } from "@/server/stripe-webhook";
 
 export async function POST(request: Request) {
   const { STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET } = env();
   if (!STRIPE_SECRET_KEY || !STRIPE_WEBHOOK_SECRET) return Response.json({ error: "Stripe is not configured" }, { status: 503 });
 
-  let event;
-  try {
-    event = stripe().webhooks.constructEvent(await request.text(), request.headers.get("stripe-signature") ?? "", STRIPE_WEBHOOK_SECRET);
-  } catch {
-    return Response.json({ error: "Invalid signature" }, { status: 400 });
-  }
+  const event = verifyStripeEvent(await request.text(), request.headers.get("stripe-signature") ?? "", STRIPE_WEBHOOK_SECRET);
+  if (!event) return Response.json({ error: "Invalid signature" }, { status: 400 });
   try {
     await handleStripeEvent(event);
     return Response.json({ received: true });

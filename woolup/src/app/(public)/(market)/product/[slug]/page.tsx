@@ -10,7 +10,7 @@ import { ReviewList } from "@/components/shop/reviews";
 import { SaveToList } from "@/components/shop/save-to-list";
 import { Link } from "@/components/link";
 import { Container, Notice } from "@/components/ui/layout";
-import { getT } from "@/i18n/server";
+import { alternates, getT } from "@/i18n/server";
 import { FIBRES, labelOf, readMaterials } from "@/lib/catalog";
 import { env } from "@/lib/env";
 import { mediaUrl } from "@/lib/media";
@@ -39,7 +39,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: t("{title} by {shop}", { title: p.title, shop: p.seller.shopName }),
     description,
-    alternates: { canonical: `/product/${p.slug}` },
+    alternates: await alternates(`/product/${p.slug}`),
     robots: hidden ? { index: false } : undefined,
     openGraph: { title: p.title, description, images: p.images.slice(0, 1).map((i) => ({ url: mediaUrl(i.key), width: i.width, height: i.height, alt: i.alt || p.title })) },
   };

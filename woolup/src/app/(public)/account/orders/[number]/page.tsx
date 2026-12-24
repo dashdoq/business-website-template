@@ -16,8 +16,8 @@ import { mediaUrl } from "@/lib/media";
 import { requireUser } from "@/server/auth";
 import { db } from "@/server/db";
 import { sellerOrderInclude, type SellerOrderDetails } from "@/server/orders";
-import { canDispute } from "@/server/trust";
-import { confirmReceived, reportProblem } from "../../actions";
+import { canDispute, canWithdraw } from "@/server/trust";
+import { confirmReceived, reportProblem, withdrawFromPurchase } from "../../actions";
 import { ReviewForm } from "./review-form";
 
 export async function generateMetadata({ params }: { params: Promise<{ number: string }> }) {
@@ -54,7 +54,7 @@ async function Parcel({ so, userId }: { so: SellerOrderDetails; userId: string }
   const { t, date, money } = await getT();
   const status = statusProps(ORDER_STATUS, so.status);
   const openDispute = so.disputes.some((d) => d.status === "OPEN" || d.status === "ESCALATED");
-  const reasons = DISPUTE_REASONS.filter((r) => r.value !== "WITHDRAWAL" || so.sellerType === "TRADER").map((r) => ({ value: r.value, label: t(r.label) }));
+  const reasons = DISPUTE_REASONS.filter((r) => r.value !== "WITHDRAWAL").map((r) => ({ value: r.value, label: t(r.label) }));
   const paid = so.order.paidAt ?? so.createdAt;
   // Working days, so weekends are added to the estimate.
   const calendar = (days: number) => date(new Date(paid.getTime() + Math.ceil((days * 7) / 5) * DAY));
@@ -98,8 +98,13 @@ async function Parcel({ so, userId }: { so: SellerOrderDetails; userId: string }
         <DisputeThread order={so} userId={userId} />
         <div className="flex flex-wrap items-center gap-3">
           <ButtonLink href={`/maker/${so.seller.slug}/contact`} variant="secondary" size="sm">{t("Contact the maker")}</ButtonLink>
+          {canWithdraw(so) && (
+            <ConfirmButton action={withdrawFromPurchase} fields={{ id: so.id }} label={t("Withdraw from contract")} title={t("Withdraw from this purchase?")} body={t("You have 14 days after delivery and don't need a reason. Pieces made to your own specifications are excluded. We'll email you a confirmation with the date and time.")} confirmLabel={t("Confirm withdrawal")} confirmVariant="primary">
+              <TextArea name="note" label={t("Anything the maker should know?")} optional maxLength={1000} />
+            </ConfirmButton>
+          )}
           {canDispute(so) && (
-            <ConfirmButton action={reportProblem} fields={{ id: so.id }} variant="quiet" label={so.sellerType === "TRADER" ? t("Report a problem or return it") : t("Report a problem")} title={t("What's wrong?")} body={t("The maker hears about it right away, and their payment waits until it's solved.")} confirmLabel={t("Send")} confirmVariant="primary">
+            <ConfirmButton action={reportProblem} fields={{ id: so.id }} variant="quiet" label={t("Report a problem")} title={t("What's wrong?")} body={t("The maker hears about it right away, and their payment waits until it's solved.")} confirmLabel={t("Send")} confirmVariant="primary">
               <SelectField name="reason" label={t("Reason")} placeholder={t("Choose a reason")} options={reasons} />
               <TextArea name="description" label={t("What happened?")} maxLength={3000} />
             </ConfirmButton>

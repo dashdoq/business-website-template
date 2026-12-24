@@ -1,4 +1,5 @@
 import type Stripe from "stripe";
+import StripeSdk from "stripe";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 vi.mock("@/server/email", async () => (await import("./factory")).emailMock());
 vi.mock("@/server/payments", async (original) => ({
@@ -12,7 +13,7 @@ import { expireOrder, placeOrder } from "@/server/checkout";
 import { db } from "@/server/db";
 import { completeOrder, shipOrder } from "@/server/orders";
 import { refundPayment, transferToSeller } from "@/server/payments";
-import { handleStripeEvent } from "@/server/stripe-webhook";
+import { handleStripeEvent, verifyStripeEvent } from "@/server/stripe-webhook";
 import { ADDRESS, fillCart, makeBuyer, makeProduct, makeSeller, orderByNumber, stockOf } from "./factory";
 
 let n = 0;
@@ -36,6 +37,15 @@ const finish = async (id: string) => {
 
 describe("Stripe events", () => {
   beforeAll(() => vi.mocked(transferToSeller).mockClear());
+
+  it("accepts events signed with either webhook secret and nothing else", () => {
+    const body = JSON.stringify({ id: "evt_1", object: "event", type: "account.updated", data: { object: {} } });
+    const signed = (secret: string) => StripeSdk.webhooks.generateTestHeaderString({ payload: body, secret });
+    for (const secret of ["whsec_own", "whsec_makers"]) expect(verifyStripeEvent(body, signed(secret), "whsec_own, whsec_makers")?.id).toBe("evt_1");
+    expect(verifyStripeEvent(body, signed("whsec_stranger"), "whsec_own, whsec_makers")).toBeNull();
+    expect(verifyStripeEvent(`${body} `, signed("whsec_own"), "whsec_own")).toBeNull();
+    expect(verifyStripeEvent(body, "", "whsec_own")).toBeNull();
+  });
 
   it("marks an order as paid and remembers the charge for the transfer", async () => {
     const { order, id } = await open();
