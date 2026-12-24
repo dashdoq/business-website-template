@@ -40,10 +40,12 @@ export default async function Disputes({ searchParams }: { searchParams: Promise
                   <TextArea name="body" label="Write to both sides" rows={3} />
                   <SubmitButton variant="secondary">Send</SubmitButton>
                 </ActionForm>
-                <ConfirmButton action={decideDispute} fields={{ id: d.id }} variant="primary" confirmVariant="primary" size="md" label="Decide" title="Decide this dispute" body={`Enter 0 to close it without a refund. At most ${formatMoney(left)} can be refunded.`} confirmLabel="Decide">
+                {d.reason === "CHARGEBACK" ? (
+                  <p className="text-muted">The bank decides on this one. Answer it in the Stripe dashboard; it closes here by itself once Stripe reports the outcome.</p>
+                ) : <ConfirmButton action={decideDispute} fields={{ id: d.id }} variant="primary" confirmVariant="primary" size="md" label="Decide" title="Decide this dispute" body={`Enter 0 to close it without a refund. At most ${formatMoney(left)} can be refunded.`} confirmLabel="Decide">
                   <TextField name="amount" label="Refund to the buyer" prefix="€" inputMode="decimal" defaultValue="0" />
                   <TextArea name="note" label="Explanation, sent to both sides" />
-                </ConfirmButton>
+                </ConfirmButton>}
               </div>
             )}
           </Panel>

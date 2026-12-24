@@ -18,6 +18,7 @@ export default async function SellerTermsPage() {
       <p>Listing is free. We keep <strong>{commerce.commissionBps / 100}%</strong> of each sale, calculated on the price including delivery. The percentage at the time of the sale applies. We announce changes at least 30 days ahead.</p>
       <h2>Getting paid</h2>
       <p>Our payment provider, Stripe, checks your identity and pays you out. Money for an order becomes available when the buyer confirms it arrived, or automatically {commerce.autoCompleteDays} days after you sent it if no problem was reported.</p>
+      <p>If a buyer gets money back after you were paid, we take back your share of that amount. The same applies when the buyer’s bank reverses the payment. We pass your proof on to the bank first, and your payout waits until it has decided.</p>
       <h2>Your listings</h2>
       <ul>
         <li>Describe the piece honestly and show your own photos of it.</li>

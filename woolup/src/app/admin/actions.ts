@@ -13,13 +13,13 @@ import { audit } from "@/server/audit";
 import { requireAdmin, type CurrentUser } from "@/server/auth";
 import { refreshSellerStanding } from "@/server/badges";
 import { db, isUniqueViolation } from "@/server/db";
-import { refund, releasePayout } from "@/server/orders";
+import { refundByAdmin, releasePayout } from "@/server/orders";
 import { invite } from "@/server/preregistration";
 import { parseForm, runAction, type Success } from "@/server/run-action";
 import { decideVerification } from "@/server/sellers";
 import { updateSettings } from "@/server/settings";
 import { isValidKey } from "@/server/storage";
-import { addDisputeMessage, decideReport, hideReview, moderateProduct, resolveDispute, suspendSeller } from "@/server/trust";
+import { addDisputeMessage, decideReport, hideReview, moderateProduct, resolveDispute, suspendSeller, suspendUser } from "@/server/trust";
 
 /** Every administrator action goes through here, so none can forget to check who is asking. */
 const asAdmin = (work: (admin: CurrentUser) => Promise<Success | void>) =>
@@ -80,11 +80,8 @@ export async function setUserSuspended(_: FormState, form: FormData): Promise<Fo
     const id = text(form, "id");
     if (id === admin.id) throw new UserError("You can't suspend your own account.");
     const suspend = form.get("suspend") === "true";
-    const reason = suspend ? parseForm(z.object({ reason: reasonField }), form).reason : null;
-    // Raising the session version logs the person out everywhere.
-    await db.user.update({ where: { id }, data: { suspendedAt: suspend ? new Date() : null, suspendedReason: reason, sessionVersion: { increment: 1 } } });
-    await audit({ actorId: admin.id, action: suspend ? "user.suspended" : "user.reinstated", target: ["user", id], details: { reason } });
-    return { message: suspend ? "Account suspended." : "Account reinstated." };
+    await suspendUser(id, suspend, suspend ? parseForm(z.object({ reason: reasonField }), form).reason : "", admin.id);
+    return { message: suspend ? "Account suspended. The person received the reason by email." : "Account reinstated." };
   });
 }
 
@@ -232,16 +229,16 @@ export async function refundOrder(_: FormState, form: FormData): Promise<FormSta
   return asAdmin(async (admin) => {
     const id = text(form, "id");
     const { amount, note } = parseForm(z.object({ amount: eurosField({ min: 1 }), note: reasonField }), form);
-    await refund(id, amount, note);
+    await refundByAdmin(id, amount, note);
     await audit({ actorId: admin.id, action: "order.refunded", target: ["sellerOrder", id], details: { amount, note } });
-    return { message: "Refunded." };
+    return { message: "Refunded. Both sides received your explanation." };
   });
 }
 
 export async function retryPayout(_: FormState, form: FormData): Promise<FormState> {
   return asAdmin(async () => {
-    if (!(await releasePayout(text(form, "id")))) throw new UserError("The payout can't go out yet. The maker may still have to finish the payment setup.");
-    return { message: "Paid out." };
+    if (!(await releasePayout(text(form, "id")))) throw new UserError("Stripe didn't move the money. The reason is shown with the order, or the maker still has to finish the payment setup.");
+    return { message: "Done. The money has moved." };
   });
 }
 

@@ -45,7 +45,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
               <td>
                 <Status tone={PAYOUT_STATUS[o.payoutStatus]!.tone}>{PAYOUT_STATUS[o.payoutStatus]!.label}</Status>
                 {o.payoutError && <p className="mt-1 max-w-60 text-sm text-danger">{o.payoutError}</p>}
-                {o.payoutStatus === "READY" && <div className="mt-2"><ActionButton action={retryPayout} fields={{ id: o.id }} variant="secondary" size="sm">Pay out now</ActionButton></div>}
+                {(o.payoutStatus === "READY" || o.payoutError) && <div className="mt-2"><ActionButton action={retryPayout} fields={{ id: o.id }} variant="secondary" size="sm">{o.payoutStatus === "READY" ? "Pay out now" : "Take back again"}</ActionButton></div>}
               </td>
             </tr>
           ))}

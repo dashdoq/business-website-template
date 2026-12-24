@@ -1,0 +1,2 @@
+-- AlterEnum
+ALTER TYPE "DisputeReason" ADD VALUE 'CHARGEBACK' BEFORE 'OTHER';

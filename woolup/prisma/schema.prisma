@@ -718,6 +718,8 @@ enum DisputeReason {
   NOT_AS_DESCRIBED
   DAMAGED
   WITHDRAWAL
+  /// Opened by the buyer's bank, reported by Stripe.
+  CHARGEBACK
   OTHER
 }
 

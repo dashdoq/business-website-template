@@ -44,6 +44,9 @@ Which national rules apply also depends on where the company is based and which 
 - Environmental claims by makers ("eco", "sustainable"): Directive (EU) 2024/825, applicable since 27 September 2026.
 - Patterns, brands and characters: a process for copyright and trademark complaints.
 
+### Money taken back
+- When a buyer wins a chargeback or gets a refund after the maker was paid, the maker's share is taken back from their Stripe account. The maker terms say so. Check whether that is fair in every case, for example when the maker has proof of postage.
+
 ### Tax
 - **DAC7**: the site collects the details, counts sales per year, leaves out private sellers under the threshold and exports a file. Register with the tax authority, check the export against the official XML format, and set up the yearly copy for makers.
 - **VAT**: woolup records prices including any tax and issues **no VAT invoices**. A tax adviser must settle: VAT on the commission, including reverse charge for makers abroad; invoices for the commission; whether the platform is ever a deemed supplier; OSS for traders; margin and small business schemes; and the VAT in the Digital Age changes.

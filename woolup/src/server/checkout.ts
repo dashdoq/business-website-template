@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { translatorFor } from "@/i18n/server";
-import { minutesFromNow } from "@/lib/dates";
+import { daysFromNow, minutesFromNow } from "@/lib/dates";
 import { env } from "@/lib/env";
 import { UserError, msg } from "@/lib/errors";
 import { countryField, mustAccept, optionalText, requiredText } from "@/lib/fields";
@@ -10,7 +10,7 @@ import { cartInclude, groupBySeller, lineProblem } from "./cart";
 import { createOrderNumber } from "./crypto";
 import { db, type Tx } from "./db";
 import { sendEmail } from "./email";
-import { closeCheckoutSession, createCheckoutSession, paymentProvider, refundPayment } from "./payments";
+import { closeCheckoutSession, createCheckoutSession, paymentProvider, refundPayment, type Payment } from "./payments";
 import { getSettings } from "./settings";
 
 /** Stripe's minimum session lifetime is 30 minutes; one more avoids rounding trouble. */
@@ -24,6 +24,8 @@ export const addressSchema = z.object({
   city: requiredText(msg("Enter a town or city."), 80),
   country: countryField,
   terms: mustAccept(msg("Accept the terms to place your order.")),
+  /** What the button said, in cents. */
+  total: z.coerce.number().int().optional(),
 });
 export type Address = z.output<typeof addressSchema>;
 
@@ -52,11 +54,9 @@ export async function placeOrder(user: CurrentUser, address: Address, locale: st
     const cart = await tx.cart.findFirst({ where: { userId: user.id }, include: cartInclude, orderBy: { updatedAt: "desc" } });
     if (!cart?.items.length) throw new UserError("Your cart is empty.");
 
-    for (const line of cart.items) {
-      const problem = lineProblem(line);
-      if (problem) throw new UserError("“{title}”: {problem}", { title: line.variant.product.title, problem: problem.text.replace("{count}", String(problem.vars?.count ?? "")) });
-      if (line.variant.product.seller.userId === user.id) throw new UserError("You can't buy from your own shop.");
-    }
+    // The cart shows the reason next to each piece.
+    if (cart.items.some(lineProblem)) throw new UserError("Something in your cart can't be ordered anymore. Open your cart to see what changed.");
+    if (cart.items.some((l) => l.variant.product.seller.userId === user.id)) throw new UserError("You can't buy from your own shop.");
 
     const groups = groupBySeller(cart.items, address.country);
     const unreachable = groups.find((g) => !g.shipping);
@@ -76,6 +76,9 @@ export async function placeOrder(user: CurrentUser, address: Address, locale: st
 
     const itemsCents = groups.reduce((sum, g) => sum + g.itemsCents, 0);
     const shippingCents = groups.reduce((sum, g) => sum + g.shipping!.cents, 0);
+    if (address.total !== undefined && address.total !== itemsCents + shippingCents) {
+      throw new UserError("A price changed while you were ordering. Reload the page to see the new total before you pay.");
+    }
     return tx.order.create({
       data: {
         number: createOrderNumber(),
@@ -163,14 +166,37 @@ export async function restock(where: { sellerOrder: { orderId: string } } | { se
   await syncStock(items.flatMap((i) => i.productId ?? []), tx);
 }
 
-/** Releases one unpaid order, unless the buyer turns out to have paid in the meantime. */
+/**
+ * Releases one unpaid order, unless the buyer turns out to have paid in the meantime. A payment
+ * whose notification never reached us is booked here after all.
+ */
 export async function abandonOrder(order: { id: string; stripeSessionId: string | null }): Promise<boolean> {
-  if (order.stripeSessionId && !(await closeCheckoutSession(order.stripeSessionId))) return false;
+  if (order.stripeSessionId) {
+    const session = await closeCheckoutSession(order.stripeSessionId);
+    if (!session.closed) {
+      if (session.payment) await markOrderPaid(order.id, session.payment);
+      return false;
+    }
+  }
   return expireOrder(order.id);
 }
 
+/** A bank debit that takes days to settle: the pieces stay with this buyer and leave their cart. */
+export async function awaitSlowPayment(orderId: string): Promise<void> {
+  const { count } = await db.order.updateMany({ where: { id: orderId, status: "PENDING_PAYMENT" }, data: { reservedUntil: daysFromNow(14) } });
+  if (count) await emptyCart(orderId, db);
+}
+
+async function emptyCart(orderId: string, tx: Tx): Promise<void> {
+  const { buyerId, sellerOrders } = await tx.order.findUniqueOrThrow({ where: { id: orderId }, include: { sellerOrders: { include: { items: true } } } });
+  if (!buyerId) return;
+  const bought = sellerOrders.flatMap((so) => so.items.flatMap((i) => i.variantId ?? []));
+  await tx.cartItem.deleteMany({ where: { cart: { userId: buyerId }, variantId: { in: bought } } });
+}
+
 async function releaseOpenOrders(buyerId: string) {
-  const open = await db.order.findMany({ where: { buyerId, status: "PENDING_PAYMENT" }, select: { id: true, stripeSessionId: true } });
+  // A longer hold means that a slow payment is on its way; that order stands on its own.
+  const open = await db.order.findMany({ where: { buyerId, status: "PENDING_PAYMENT", reservedUntil: { lt: minutesFromNow(HOLD_MINUTES + 1) } }, select: { id: true, stripeSessionId: true } });
   for (const order of open) {
     if (!(await abandonOrder(order))) {
       throw new UserError("Your previous payment is still being processed. Check My orders in a minute before trying again.");
@@ -179,7 +205,7 @@ async function releaseOpenOrders(buyerId: string) {
 }
 
 /** Called by the payment webhook, and by the simulator during development. */
-export async function markOrderPaid(orderId: string, payment: { paymentIntentId?: string; chargeId?: string } = {}): Promise<void> {
+export async function markOrderPaid(orderId: string, payment: Payment = {}): Promise<void> {
   const paid = await db.$transaction(async (tx) => {
     const { count } = await tx.order.updateMany({
       where: { id: orderId, status: "PENDING_PAYMENT" },
@@ -204,10 +230,7 @@ export async function markOrderPaid(orderId: string, payment: { paymentIntentId?
         if (item.productId) await tx.product.updateMany({ where: { id: item.productId }, data: { soldCount: { increment: item.quantity } } });
       }
     }
-    if (order.buyerId) {
-      const bought = order.sellerOrders.flatMap((so) => so.items.flatMap((i) => i.variantId ?? []));
-      await tx.cartItem.deleteMany({ where: { cart: { userId: order.buyerId }, variantId: { in: bought } } });
-    }
+    await emptyCart(orderId, tx);
     return order;
   });
 
@@ -242,11 +265,11 @@ export async function markOrderPaid(orderId: string, payment: { paymentIntentId?
 /** The hold had already ended when the money came in. The stock may be gone, so pay it back. */
 async function refundLatePayment(orderId: string, paymentIntentId: string | undefined) {
   if (!paymentIntentId) return;
-  const order = await db.order.findUnique({ where: { id: orderId } });
+  const order = await db.order.findUnique({ where: { id: orderId }, include: { buyer: { select: { locale: true } } } });
   if (order?.status !== "EXPIRED") return;
   await refundPayment({ paymentIntentId, key: `late-${orderId}` });
   await db.order.update({ where: { id: orderId }, data: { stripePaymentIntentId: paymentIntentId } });
-  const { t } = translatorFor("en");
+  const { t } = translatorFor(order.buyer?.locale ?? "en");
   await sendEmail(order.email, {
     subject: t("We refunded your payment"),
     heading: t("Your payment arrived too late"),

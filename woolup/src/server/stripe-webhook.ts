@@ -1,10 +1,10 @@
 import type Stripe from "stripe";
 import StripeSdk from "stripe";
-import { daysFromNow } from "@/lib/dates";
-import { expireOrder, markOrderPaid } from "./checkout";
+import { awaitSlowPayment, expireOrder, markOrderPaid } from "./checkout";
 import { db } from "./db";
 import { releaseDuePayouts } from "./orders";
-import { accountStatus, stripe } from "./payments";
+import { accountStatus, paymentOf } from "./payments";
+import { closeChargeback, openChargeback } from "./trust";
 
 /** Stripe signs events of your own account and of the makers' accounts with different secrets. Returns null when none fits. */
 export function verifyStripeEvent(body: string, signature: string, secrets: string): Stripe.Event | null {
@@ -33,14 +33,20 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<void> {
       const session = event.data.object;
       const orderId = session.metadata?.orderId;
       if (!orderId) break;
-      if (session.payment_status !== "paid") {
-        // A bank debit that settles in a few days: keep the pieces for this buyer.
-        await db.order.updateMany({ where: { id: orderId, status: "PENDING_PAYMENT" }, data: { reservedUntil: daysFromNow(14) } });
-        break;
-      }
-      const paymentIntentId = idOf(session.payment_intent);
-      const intent = paymentIntentId ? await stripe().paymentIntents.retrieve(paymentIntentId) : null;
-      await markOrderPaid(orderId, { paymentIntentId, chargeId: idOf(intent?.latest_charge) });
+      const payment = await paymentOf(session);
+      if (payment) await markOrderPaid(orderId, payment);
+      else await awaitSlowPayment(orderId);
+      break;
+    }
+    case "charge.dispute.created":
+    case "charge.dispute.closed": {
+      const dispute = event.data.object;
+      const paymentIntentId = idOf(dispute.payment_intent);
+      if (!paymentIntentId) break;
+      const dueBy = dispute.evidence_details?.due_by;
+      if (event.type === "charge.dispute.created") await openChargeback(paymentIntentId, dueBy ? new Date(dueBy * 1000) : null);
+      // "warning_closed" means the bank only asked and never took the money.
+      else await closeChargeback(paymentIntentId, dispute.amount, dispute.status !== "lost");
       break;
     }
     case "checkout.session.expired":

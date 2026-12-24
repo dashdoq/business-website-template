@@ -11,7 +11,7 @@ import { Notice, PageHeader, Status } from "@/components/ui/layout";
 import { getT } from "@/i18n/server";
 import { countryName } from "@/lib/countries";
 import { DAY } from "@/lib/dates";
-import { DISPUTE_REASONS, ORDER_STATUS, statusProps } from "@/lib/labels";
+import { ORDER_STATUS, PROBLEM_REASONS, statusProps } from "@/lib/labels";
 import { mediaUrl } from "@/lib/media";
 import { requireUser } from "@/server/auth";
 import { db } from "@/server/db";
@@ -54,7 +54,7 @@ async function Parcel({ so, userId }: { so: SellerOrderDetails; userId: string }
   const { t, date, money } = await getT();
   const status = statusProps(ORDER_STATUS, so.status);
   const openDispute = so.disputes.some((d) => d.status === "OPEN" || d.status === "ESCALATED");
-  const reasons = DISPUTE_REASONS.filter((r) => r.value !== "WITHDRAWAL").map((r) => ({ value: r.value, label: t(r.label) }));
+  const reasons = PROBLEM_REASONS.map((r) => ({ value: r.value, label: t(r.label) }));
   const paid = so.order.paidAt ?? so.createdAt;
   // Working days, so weekends are added to the estimate.
   const calendar = (days: number) => date(new Date(paid.getTime() + Math.ceil((days * 7) / 5) * DAY));

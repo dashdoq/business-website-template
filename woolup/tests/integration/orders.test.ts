@@ -4,7 +4,7 @@ vi.mock("@/server/email", async () => (await import("./factory")).emailMock());
 import { expireOrder, markOrderPaid, placeOrder } from "@/server/checkout";
 import { db } from "@/server/db";
 import { runMaintenance } from "@/server/maintenance";
-import { cancelOrder, completeOrder, refund, releasePayout, shipOrder } from "@/server/orders";
+import { cancelOrder, completeOrder, refund, refundByAdmin, releasePayout, shipOrder } from "@/server/orders";
 import { createReview, openDispute, withdraw } from "@/server/trust";
 import { ADDRESS, fillCart, mailTo, makeBuyer, makeProduct, makeSeller, orderByNumber, stockOf } from "./factory";
 
@@ -66,6 +66,16 @@ describe("checkout", () => {
     expect(await stockOf(product)).toBe(1);
   });
 
+  it("stops when the total is no longer what the buyer saw", async () => {
+    const product = await makeProduct(await makeSeller());
+    const buyer = await makeBuyer();
+    await fillCart(buyer, [product, 1]);
+    await db.product.update({ where: { id: product.id }, data: { priceCents: 12_000 } });
+    await expect(placeOrder(buyer, { ...ADDRESS, total: 10_900 }, "en")).rejects.toThrow("price changed");
+    expect(await stockOf(product)).toBe(1);
+    await placeOrder(buyer, { ...ADDRESS, total: 12_900 }, "en");
+  });
+
   it("handles the same payment notification twice without booking it twice", async () => {
     const { order, id, buyer, seller } = await paidOrder();
     await markOrderPaid(order.id);
@@ -118,6 +128,34 @@ describe("after the sale", () => {
     const results = await Promise.allSettled([refund(id, 10_900, "a"), refund(id, 10_900, "b")]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     expect((await read(id)).refundedCents).toBe(10_900);
+  });
+
+  it("lets a buyer report a problem or confirm arrival, never both", async () => {
+    const { id, buyer } = await paidOrder();
+    await shipOrder(id, noTracking);
+    await Promise.allSettled([completeOrder(id, "RECEIVED"), openDispute(buyer, id, "DAMAGED", "Torn"), openDispute(buyer, id, "DAMAGED", "Torn")]);
+    const so = await read(id);
+    const disputes = await db.dispute.count({ where: { sellerOrderId: id } });
+    expect(disputes).toBeLessThanOrEqual(1);
+    if (so.status === "SHIPPED") expect(so.payoutStatus).toBe("ON_HOLD");
+  });
+
+  it("cancels, restocks and tells both sides when an administrator refunds everything before it was sent", async () => {
+    const { id, product, buyer, seller } = await paidOrder();
+    await openDispute(buyer, id, "OTHER", "Ordered twice");
+    await refundByAdmin(id, 10_900, "Ordered twice by accident.");
+    expect(await read(id)).toMatchObject({ status: "CANCELLED", payoutStatus: "CANCELLED" });
+    expect(await stockOf(product)).toBe(1);
+    expect(await db.dispute.count({ where: { sellerOrderId: id, status: "OPEN" } })).toBe(0);
+    for (const email of [buyer.email, seller.user.email]) expect(mailTo(email).at(-1)!.text).toContain("Ordered twice by accident.");
+    await expect(shipOrder(id, noTracking)).rejects.toThrow();
+  });
+
+  it("survives many payouts at the same moment", async () => {
+    const orders = await Promise.all(Array.from({ length: 14 }, () => paidOrder()));
+    await Promise.all(orders.map((o) => shipOrder(o.id, noTracking)));
+    await Promise.all(orders.map((o) => completeOrder(o.id, "RECEIVED")));
+    for (const o of orders) expect((await read(o.id)).payoutStatus).toBe("PAID");
   });
 
   it("completes shipped orders by itself, except while there is a problem", async () => {

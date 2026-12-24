@@ -10,7 +10,8 @@ export async function POST(request: Request) {
   const { t } = translatorFor(user?.locale ?? "en");
   const mayUpload = user && (user.role === "ADMIN" || user.seller?.status === "ACTIVE");
   if (!mayUpload) return Response.json({ error: t("Log in to your shop to add photos.") }, { status: 401 });
-  if (Number(request.headers.get("content-length") ?? 0) > MAX_UPLOAD_BYTES + 100_000) {
+  // Without a length we'd have to read the whole body into memory to find out.
+  if (!(Number(request.headers.get("content-length")) <= MAX_UPLOAD_BYTES + 100_000) || !request.headers.has("content-length")) {
     return Response.json({ error: t("This photo is larger than 12 MB. Choose a smaller one.") }, { status: 413 });
   }
   try {

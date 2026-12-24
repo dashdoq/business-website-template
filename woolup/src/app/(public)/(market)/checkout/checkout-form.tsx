@@ -53,6 +53,7 @@ export function CheckoutForm({ groups, quotes, countries, address, simulated }: 
         })}
         <p className="mt-5 flex justify-between border-t border-charcoal/60 pt-4 text-xl font-semibold"><span>{t("Total")}</span><span>{money(total)}</span></p>
         <div className="mt-6 space-y-5">
+          <input type="hidden" name="total" value={total} />
           <CheckboxField
             name="terms"
             label={<>{t("I accept the")} <Link href="/terms" target="_blank" className="link">{t("terms of use")}</Link> {t("and have read about the")} <Link href="/withdrawal" target="_blank" className="link">{t("right of withdrawal")}</Link>.</>}

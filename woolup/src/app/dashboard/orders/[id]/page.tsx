@@ -40,7 +40,7 @@ export default async function SellerOrderPage({ params }: { params: Promise<{ id
             order={o}
             userId={user.id}
             actions={(d) =>
-              left > 0 && (
+              left > 0 && d.reason !== "CHARGEBACK" && (
                 <ConfirmButton action={refundDispute} fields={{ id: d.id }} variant="primary" confirmVariant="primary" label={t("Refund the buyer")} title={t("Refund and settle")} body={t("This closes the reported problem. You can refund everything or a part you both agreed on, up to {amount}.", { amount: money(left) })} confirmLabel={t("Refund")}>
                   <TextField name="amount" label={t("Amount")} prefix="€" inputMode="decimal" defaultValue={centsToInput(left)} />
                   <TextArea name="note" label={t("Message to the buyer")} rows={3} />

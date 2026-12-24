@@ -27,17 +27,21 @@ export function payoutFor(so: { itemsCents: number; shippingCents: number; refun
 }
 
 /**
- * Refunds and payouts of the same order must never overlap: both read an amount, talk to
- * Stripe and write the result. The lock spans those steps and is released automatically.
+ * Refunds, payouts and problem reports of the same order must never overlap: they read an
+ * amount, talk to Stripe and write the result. The lock spans those steps, and everything
+ * written inside goes through `tx`, so a refusal by Stripe undoes all of it.
  */
-const withMoneyLock = <T>(id: string, work: () => Promise<T>): Promise<T> =>
+export const withMoneyLock = <T>(id: string, work: (tx: Tx) => Promise<T>): Promise<T> =>
   db.$transaction(
     async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${id}))`;
-      return work();
+      return work(tx);
     },
-    { timeout: 30_000, maxWait: 10_000 },
+    { timeout: 45_000, maxWait: 10_000 },
   );
+
+const OPEN_DISPUTE = { in: ["OPEN", "ESCALATED"] as ("OPEN" | "ESCALATED")[] };
+const changed = () => new UserError("This order has changed in the meantime. Reload the page to see where it stands.");
 
 const load = (id: string, tx: Tx = db) => tx.sellerOrder.findUniqueOrThrow({ where: { id }, include: sellerOrderInclude });
 
@@ -53,7 +57,7 @@ async function notifyBuyer(so: SellerOrderDetails, build: (t: ReturnType<typeof 
 /** Moves an order on, only from the states it may come from. */
 async function transition(id: string, from: Prisma.SellerOrderWhereInput["status"], data: Prisma.SellerOrderUpdateManyMutationInput, event: { type: string; note?: string }, tx: Tx = db) {
   const { count } = await tx.sellerOrder.updateMany({ where: { id, status: from }, data });
-  if (!count) throw new UserError("This order has changed in the meantime. Reload the page to see where it stands.");
+  if (!count) throw changed();
   await tx.orderEvent.create({ data: { sellerOrderId: id, ...event } });
 }
 
@@ -80,111 +84,164 @@ export async function shipOrder(id: string, input: { carrier: string | null; tra
 
 /** The buyer confirmed, or the waiting time ran out. Makes the maker's money available. */
 export async function completeOrder(id: string, how: "RECEIVED" | "AUTO_COMPLETED"): Promise<void> {
-  const open = await db.dispute.count({ where: { sellerOrderId: id, status: { in: ["OPEN", "ESCALATED"] } } });
-  if (open) throw new UserError("There is an open problem report on this order. It has to be resolved first.");
-  await transition(id, "SHIPPED", { status: "COMPLETED", completedAt: new Date(), payoutStatus: "READY" }, { type: how });
-  const so = await load(id);
-  await refreshSellerStanding(so.sellerId);
+  await withMoneyLock(id, async (tx) => {
+    const open = await tx.dispute.count({ where: { sellerOrderId: id, status: OPEN_DISPUTE } });
+    if (open) throw new UserError("There is an open problem report on this order. It has to be resolved first.");
+    await transition(id, "SHIPPED", { status: "COMPLETED", completedAt: new Date(), payoutStatus: "READY" }, { type: how }, tx);
+  });
+  await refreshSellerStanding((await load(id)).sellerId);
   await releasePayout(id);
 }
 
 /** The maker can't deliver: full refund, and the pieces go back on sale. */
 export async function cancelOrder(id: string, reason: string): Promise<void> {
-  await db.$transaction(async (tx) => {
-    await transition(id, { in: ["NEW", "IN_PRODUCTION"] }, { status: "CANCELLED", payoutStatus: "CANCELLED" }, { type: "CANCELLED", note: reason }, tx);
-    await restock({ sellerOrderId: id }, tx);
+  const refunded = await withMoneyLock(id, async (tx) => {
+    const so = await tx.sellerOrder.findUniqueOrThrow({ where: { id } });
+    if (so.status !== "NEW" && so.status !== "IN_PRODUCTION") throw changed();
+    const left = grossOf(so) - so.refundedCents;
+    await tx.orderEvent.create({ data: { sellerOrderId: id, type: "CANCELLED", note: reason } });
+    await refundLocked(tx, id, left, "Cancelled by the maker");
+    return left;
   });
-  const so = await load(id);
-  await refund(id, grossOf(so) - so.refundedCents, "Cancelled by the maker");
-  await notifyBuyer(so, (t, money) => ({
+  await notifyBuyer(await load(id), (t, money) => ({
     subject: t("Your order was cancelled and refunded"),
     heading: t("The maker had to cancel your order"),
-    paragraphs: [t("Their reason: {reason}", { reason }), t("We've refunded {amount}. It can take a few working days to reach your account.", { amount: money(grossOf(so)) })],
+    paragraphs: [t("Their reason: {reason}", { reason }), t("We've refunded {amount}. It can take a few working days to reach your account.", { amount: money(refunded) })],
   }));
 }
 
 /** Refunds part or all of one maker's order, never more than the buyer paid for it. */
 export async function refund(id: string, amountCents: number, note: string): Promise<void> {
-  if (amountCents > 0) await withMoneyLock(id, () => refundLocked(id, amountCents, note));
+  if (amountCents <= 0) return;
+  await withMoneyLock(id, (tx) => refundLocked(tx, id, amountCents, note));
+  await releasePayout(id);
 }
 
-async function refundLocked(id: string, amountCents: number, note: string): Promise<void> {
-  const before = await db.sellerOrder.findUniqueOrThrow({ where: { id }, include: { order: true } });
-  if (before.order.status !== "PAID" || before.refundedCents + amountCents > grossOf(before)) {
+/** A refund an administrator decides on outside a problem report. Both sides are told. */
+export async function refundByAdmin(id: string, amountCents: number, note: string): Promise<void> {
+  await refund(id, amountCents, note);
+  const so = await load(id);
+  await notifyBuyer(so, (t, money) => ({
+    subject: t("We refunded your order"),
+    heading: t("We refunded {amount}", { amount: money(amountCents) }),
+    paragraphs: [note, t("It can take a few working days to reach your account.")],
+  }));
+  const { t, locale } = { ...translatorFor(so.seller.user.locale), locale: so.seller.user.locale };
+  await sendEmail(so.seller.user.email, {
+    subject: t("An order was refunded"),
+    heading: t("{amount} was refunded to the buyer", { amount: formatMoney(amountCents, locale) }),
+    paragraphs: [note, ...(so.status === "CANCELLED" ? [t("The order is cancelled. Please don't send it anymore.")] : [])],
+    button: { label: t("Open the order"), url: `${env().APP_URL}/dashboard/orders/${id}` },
+  });
+}
+
+/**
+ * Must run inside `withMoneyLock`. If the provider refuses, the caller's transaction is undone.
+ * If we crash after the money moved, the next attempt gets the same refund back, thanks to the
+ * idempotency key. `returned` books money that a bank already took back, without sending more.
+ * Follow up with `releasePayout`, which takes back what the maker received too much.
+ */
+export async function refundLocked(tx: Tx, id: string, amountCents: number, note: string, { returned = false } = {}): Promise<void> {
+  const before = await tx.sellerOrder.findUniqueOrThrow({ where: { id }, include: { order: true } });
+  const refundedCents = before.refundedCents + amountCents;
+  if (before.order.status !== "PAID" || amountCents <= 0 || refundedCents > grossOf(before)) {
     throw new UserError("This amount can't be refunded. Reload the page and check what is left.");
   }
+  const fully = refundedCents === grossOf(before);
+  const closes = fully && before.payoutStatus !== "PAID";
+  const commissionCents = commissionFor(grossOf(before) - refundedCents, before.commissionBps);
 
-  const key = `${id}-${before.refundedCents}-${amountCents}`;
-  const after = { ...before, refundedCents: before.refundedCents + amountCents };
+  // Written first: it keeps the maker from sending the parcel while the money goes back.
+  const { count } = await tx.sellerOrder.updateMany({
+    where: { id, status: before.status },
+    data: { refundedCents, commissionCents, ...(closes ? { status: "CANCELLED", payoutStatus: "CANCELLED" } : {}) },
+  });
+  if (!count) throw changed();
+
   let externalId: string | undefined;
-  try {
-    if (before.order.provider === "STRIPE") {
-      externalId = await refundPayment({ paymentIntentId: before.order.stripePaymentIntentId!, amountCents, key });
+  if (before.order.provider === "STRIPE" && !returned) {
+    try {
+      externalId = await refundPayment({ paymentIntentId: before.order.stripePaymentIntentId!, amountCents, key: `${id}-${before.refundedCents}-${amountCents}` });
+    } catch (error) {
+      console.error("[refund]", id, error instanceof Error ? error.message : error);
+      throw new UserError("The payment provider refused this refund. Nothing was changed. Check the payment in Stripe.");
     }
-  } catch (error) {
-    console.error("[refund]", id, error instanceof Error ? error.message : error);
-    throw new UserError("The payment provider refused this refund. Nothing was changed. Check the payment in Stripe.");
   }
 
-  const commissionBefore = commissionFor(grossOf(before) - before.refundedCents, before.commissionBps);
-  const commissionAfter = commissionFor(grossOf(after) - after.refundedCents, after.commissionBps);
-  await db.$transaction([
-    db.sellerOrder.update({ where: { id }, data: { refundedCents: after.refundedCents, commissionCents: commissionAfter } }),
-    db.orderEvent.create({ data: { sellerOrderId: id, type: "REFUNDED", note } }),
-    db.transaction.createMany({
-      data: [
-        { sellerId: before.sellerId, sellerOrderId: id, type: "REFUND", amountCents: -amountCents, externalId, note },
-        { sellerId: before.sellerId, sellerOrderId: id, type: "COMMISSION_REFUND", amountCents: commissionBefore - commissionAfter },
-      ],
-    }),
-  ]);
-
-  // The maker was already paid: take back their part of the refund.
-  if (before.payoutStatus === "PAID") {
-    const back = payoutFor(before) - payoutFor(after);
-    let reversalId: string | undefined;
-    if (before.stripeTransferId) reversalId = await reverseTransfer({ transferId: before.stripeTransferId, amountCents: back, key });
-    await db.$transaction([
-      db.sellerOrder.update({ where: { id }, data: { payoutCents: { decrement: back } } }),
-      db.transaction.create({ data: { sellerId: before.sellerId, sellerOrderId: id, type: "PAYOUT_REVERSAL", amountCents: back, externalId: reversalId } }),
-    ]);
-  }
+  // Not sent yet, so the pieces are still there.
+  if (closes && (before.status === "NEW" || before.status === "IN_PRODUCTION")) await restock({ sellerOrderId: id }, tx);
+  if (fully) await tx.dispute.updateMany({ where: { sellerOrderId: id, status: OPEN_DISPUTE }, data: { status: "RESOLVED_REFUNDED", refundCents: amountCents, resolution: note, resolvedAt: new Date() } });
+  await tx.orderEvent.create({ data: { sellerOrderId: id, type: "REFUNDED", note } });
+  await tx.transaction.createMany({
+    data: [
+      { sellerId: before.sellerId, sellerOrderId: id, type: "REFUND", amountCents: -amountCents, externalId, note },
+      { sellerId: before.sellerId, sellerOrderId: id, type: "COMMISSION_REFUND", amountCents: before.commissionCents - commissionCents },
+    ],
+  });
 }
 
-/** Sends the maker their share. Does nothing until it is due and they can receive money. */
-export const releasePayout = (id: string): Promise<boolean> => withMoneyLock(id, () => releaseLocked(id));
-
-async function releaseLocked(id: string): Promise<boolean> {
-  const so = await db.sellerOrder.findUniqueOrThrow({ where: { id }, include: { order: true, seller: true } });
-  if (so.payoutStatus !== "READY") return false;
-  const amount = payoutFor(so);
-  const real = so.order.provider === "STRIPE";
-  if (amount > 0 && real && (!so.seller.stripeAccountId || !so.seller.stripePayoutsEnabled)) return false;
-
-  let transferId: string | undefined;
-  if (amount > 0 && real) {
+/**
+ * Brings what the maker received in line with what they are owed: pays out once it is due, and
+ * takes back their part after a later refund. Returns whether money moved. It only looks at the
+ * stored amounts, so whatever fails is simply tried again by the maintenance job.
+ */
+export const releasePayout = (id: string): Promise<boolean> =>
+  withMoneyLock(id, async (tx) => {
+    const so = await tx.sellerOrder.findUniqueOrThrow({ where: { id }, include: { order: true, seller: true } });
+    const owed = payoutFor(so);
     try {
-      // The idempotency key makes a retry after a crash return the same transfer.
-      transferId = await transferToSeller({ accountId: so.seller.stripeAccountId!, amountCents: amount, orderId: so.orderId, chargeId: so.order.stripeChargeId, key: so.id });
+      if (so.payoutStatus === "READY") return await payOut(tx, so, owed);
+      if (so.payoutStatus === "PAID" && (so.payoutCents ?? 0) > owed) return await takeBack(tx, so, owed);
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Unknown error";
-      console.error("[payout]", id, message);
-      await db.sellerOrder.update({ where: { id }, data: { payoutError: message.slice(0, 300) } });
-      return false;
+      if (!(error instanceof ProviderError)) throw error;
+      console.error("[payout]", id, error.message);
+      await tx.sellerOrder.update({ where: { id }, data: { payoutError: error.message.slice(0, 300) } });
     }
-  }
-  await db.$transaction(async (tx) => {
-    const { count } = await tx.sellerOrder.updateMany({
-      where: { id, payoutStatus: "READY" },
-      data: { payoutStatus: "PAID", payoutCents: amount, stripeTransferId: transferId, payoutError: null },
-    });
-    if (count) await tx.transaction.create({ data: { sellerId: so.sellerId, sellerOrderId: id, type: "PAYOUT", amountCents: -amount, externalId: transferId } });
+    return false;
   });
+
+type PayableOrder = Prisma.SellerOrderGetPayload<{ include: { order: true; seller: true } }>;
+
+class ProviderError extends Error {}
+/** Only a refusal by Stripe is noted on the order. A failing database has to fail loudly. */
+const viaProvider = <T>(work: Promise<T>): Promise<T> =>
+  work.catch((error: unknown) => {
+    throw new ProviderError(error instanceof Error ? error.message : "Unknown error");
+  });
+
+async function payOut(tx: Tx, so: PayableOrder, owed: number): Promise<boolean> {
+  let transfer: { id?: string; amountCents: number } = { amountCents: owed };
+  if (so.order.provider === "STRIPE" && owed > 0) {
+    const { stripeAccountId: accountId, stripePayoutsEnabled } = so.seller;
+    if (!accountId || !stripePayoutsEnabled) return false;
+    transfer = await viaProvider(transferToSeller({ accountId, amountCents: owed, orderId: so.orderId, chargeId: so.order.stripeChargeId, key: `${so.id}-${owed}` }));
+  }
+  await tx.sellerOrder.update({ where: { id: so.id }, data: { payoutStatus: "PAID", payoutCents: transfer.amountCents, stripeTransferId: transfer.id, payoutError: null } });
+  await tx.transaction.create({ data: { sellerId: so.sellerId, sellerOrderId: so.id, type: "PAYOUT", amountCents: -transfer.amountCents, externalId: transfer.id } });
   return true;
 }
 
+async function takeBack(tx: Tx, so: PayableOrder, owed: number): Promise<boolean> {
+  const amountCents = so.payoutCents! - owed;
+  const reversalId = so.stripeTransferId ? await viaProvider(reverseTransfer({ transferId: so.stripeTransferId, amountCents, key: `${so.id}-${so.payoutCents}-${owed}` })) : undefined;
+  await tx.sellerOrder.update({ where: { id: so.id }, data: { payoutCents: owed, payoutError: null } });
+  await tx.transaction.create({ data: { sellerId: so.sellerId, sellerOrderId: so.id, type: "PAYOUT_REVERSAL", amountCents, externalId: reversalId } });
+  return true;
+}
+
+/**
+ * Everything where money still has to move. Makers who haven't finished their Stripe account are
+ * left out, and orders that failed before go to the back, so neither can hold up the others.
+ */
 export async function releaseDuePayouts(sellerId?: string): Promise<number> {
-  const due = await db.sellerOrder.findMany({ where: { payoutStatus: "READY", sellerId }, select: { id: true }, take: 200 });
+  const due = await db.$queryRaw<{ id: string }[]>`
+    SELECT so."id" FROM "SellerOrder" so
+    JOIN "Order" o ON o."id" = so."orderId"
+    JOIN "SellerProfile" s ON s."id" = so."sellerId"
+    WHERE (${sellerId ?? null}::text IS NULL OR so."sellerId" = ${sellerId ?? null})
+      AND ((so."payoutStatus" = 'READY' AND (o."provider" = 'SIMULATED' OR (s."stripeAccountId" IS NOT NULL AND s."stripePayoutsEnabled")))
+        OR (so."payoutStatus" = 'PAID' AND so."payoutCents" > so."itemsCents" + so."shippingCents" - so."refundedCents" - so."commissionCents"))
+    ORDER BY so."updatedAt" LIMIT 200`;
   let released = 0;
   for (const { id } of due) if (await releasePayout(id)) released += 1;
   return released;

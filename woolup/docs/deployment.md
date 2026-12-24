@@ -82,7 +82,7 @@ Add **two webhooks**, both pointing to `https://your-domain/api/stripe/webhook`:
 
 | Listen to | Events |
 | --- | --- |
-| Your account | `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired` |
+| Your account | `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.dispute.created`, `charge.dispute.closed` |
 | Connected accounts | `account.updated` |
 
 Put both signing secrets in `STRIPE_WEBHOOK_SECRET`, separated by a comma. On your own computer use the Stripe CLI: `stripe listen --forward-to localhost:3000/api/stripe/webhook --forward-connect-to localhost:3000/api/stripe/webhook`.
@@ -102,4 +102,5 @@ Before opening, make sure there is no example content: `npm run db:demo:clear`. 
 - **Backups**: the database, and the bucket (or the `files` volume). The encryption key separately.
 - **Several servers**: possible. Sessions and rate limits don't live in memory. A change of the launch phase reaches every server within five seconds.
 - **Monitoring**: watch `/api/health`, and the answer of the maintenance call. `errors` should be 0; details are in the log.
+- **Chargebacks**: when a buyer's bank takes a payment back, the order gets a problem report, the maker's payout waits and `SUPPORT_EMAIL` gets a message. Answer it in the Stripe dashboard before the deadline. The bank's decision is booked by itself. Stripe's dispute fee is yours.
 - **Payments that look stuck**: compare **Admin > Orders and payouts** with the Stripe dashboard. Stripe repeats failed webhooks for days and every event can safely arrive twice.

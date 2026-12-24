@@ -42,7 +42,8 @@ export async function deleteAccount(userId: string): Promise<void> {
   }
   const openAsBuyer = await db.sellerOrder.count({ where: { order: { buyerId: userId }, status: OPEN_ORDER } });
   const openAsSeller = user.seller ? await db.sellerOrder.count({ where: { sellerId: user.seller.id, OR: [{ status: OPEN_ORDER }, { payoutStatus: { in: ["READY", "ON_HOLD"] } }] } }) : 0;
-  if (openAsBuyer + openAsSeller) throw new UserError("You still have open orders or payments. Delete your account once they are finished.");
+  const disputed = await db.dispute.count({ where: { status: { in: ["OPEN", "ESCALATED"] }, sellerOrder: { OR: [{ order: { buyerId: userId } }, { seller: { userId } }] } } });
+  if (openAsBuyer + openAsSeller + disputed) throw new UserError("You still have open orders or payments. Delete your account once they are finished.");
 
   const { seller } = user;
   const files = seller
@@ -50,6 +51,7 @@ export async function deleteAccount(userId: string): Promise<void> {
     : [];
 
   await db.$transaction(async (tx) => {
+    await tx.$executeRaw`UPDATE "Product" SET "favoriteCount" = GREATEST("favoriteCount" - 1, 0) WHERE "id" IN (SELECT "productId" FROM "Favorite" WHERE "userId" = ${userId})`;
     for (const where of [{ userId }]) {
       await tx.favorite.deleteMany({ where });
       await tx.wishlist.deleteMany({ where });

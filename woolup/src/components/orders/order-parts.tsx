@@ -36,7 +36,7 @@ export async function DisputeThread({ order, userId, actions }: { order: SellerO
         <ol className="mt-4 space-y-4">
           <li>
             <p className="text-[0.9375rem] text-muted">{d.openedById === userId ? t("You") : order.order.shipName}, {date(d.createdAt, true)}</p>
-            <p className="whitespace-pre-line">{d.description}</p>
+            <p className="whitespace-pre-line">{d.reason === "CHARGEBACK" ? t(d.description) : d.description}</p>
           </li>
           {d.messages.map((m) => (
             <li key={m.id}>
@@ -57,12 +57,12 @@ export async function DisputeThread({ order, userId, actions }: { order: SellerO
               {d.status === "OPEN" ? (
                 <ConfirmButton action={askWoolup} fields={{ id: d.id }} label={t("Ask woolup to decide")} title={t("Ask woolup to decide?")} body={t("Do this when you can't agree. A person reads the whole discussion and decides about a refund.")} confirmLabel={t("Ask woolup")} confirmVariant="primary" />
               ) : (
-                <p className="text-muted">{t("A person at woolup is looking at this and will email you both.")}</p>
+                <p className="text-muted">{d.reason === "CHARGEBACK" ? t("We answer the bank with everything you add here. Their decision can take a few months.") : t("A person at woolup is looking at this and will email you both.")}</p>
               )}
             </div>
           </>
         ) : (
-          <p className="mt-4 font-medium">{d.refundCents ? t("Settled with a refund of {amount}.", { amount: money(d.refundCents) }) : t("Closed without a refund.")} {d.resolution}</p>
+          <p className="mt-4 font-medium">{d.refundCents ? t("Settled with a refund of {amount}.", { amount: money(d.refundCents) }) : t("Closed without a refund.")} {d.reason === "CHARGEBACK" && d.resolution ? t(d.resolution) : d.resolution}</p>
         )}
       </section>
     );

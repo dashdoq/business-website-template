@@ -13,6 +13,7 @@ const form = (seller: TestSeller, extra: Record<string, unknown> = {}) =>
     title: "Blue sweater", description: "Knitted in the round from soft lambswool.", price: "85,50", materials: JSON.stringify([{ fibre: "wool", percent: 100 }]), colors: ["blue"], care: ["hand-wash"],
     shippingProfileId: seller.shippingProfiles[0]!.id, images: "[]", variants: JSON.stringify([{ size: "M", measurements: "", quantity: 2 }]), ...extra,
   });
+const PHOTO = JSON.stringify([{ key: "/images/demo/cable-sweater.webp", alt: "", width: 10, height: 10 }]);
 const find = async (q: string) => (await searchProducts(readFilters({ q }), 1, 50)).items.map((p) => p.id);
 
 describe("listing a piece", () => {
@@ -39,8 +40,20 @@ describe("listing a piece", () => {
     await fillCart(buyer, [product, 1]);
     await placeOrder(buyer, ADDRESS, "en");
     const variant = product.variants[0]!;
-    await saveProduct(seller.id, product.id, form(seller, { images: JSON.stringify([{ key: "/images/demo/cable-sweater.webp", alt: "", width: 10, height: 10 }]), variants: JSON.stringify([{ id: variant.id, size: "M", measurements: "", quantity: 1, was: 1 }]) }));
+    await saveProduct(seller.id, product.id, form(seller, { categoryId: product.categoryId, images: PHOTO, variants: JSON.stringify([{ id: variant.id, size: "M", measurements: "", quantity: 1, was: 1 }]) }));
     expect(await stockOf(product)).toBe(0);
+  });
+
+  it("doesn't let a piece that is for sale become incomplete, but lets it sell out", async () => {
+    const seller = await makeSeller();
+    const product = await makeProduct(seller);
+    const row = { id: product.variants[0]!.id, size: "M", measurements: "", quantity: 0, was: 1 };
+    const complete = { categoryId: product.categoryId, images: PHOTO, variants: JSON.stringify([row]) };
+    await expect(saveProduct(seller.id, product.id, form(seller, { ...complete, price: "" }))).rejects.toThrow("price");
+    await expect(saveProduct(seller.id, product.id, form(seller, { ...complete, images: "[]" }))).rejects.toThrow("photo");
+    expect((await db.product.findUniqueOrThrow({ where: { id: product.id } })).priceCents).toBe(10_000);
+    await saveProduct(seller.id, product.id, form(seller, complete));
+    expect(await db.product.findUniqueOrThrow({ where: { id: product.id } })).toMatchObject({ status: "PUBLISHED", inStock: false });
   });
 
   it("keeps the order history when a sold piece is removed", async () => {

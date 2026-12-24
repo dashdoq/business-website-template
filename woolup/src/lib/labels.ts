@@ -40,8 +40,11 @@ export const DISPUTE_REASONS = [
   { value: "NOT_AS_DESCRIBED", label: msg("It isn't what was described") },
   { value: "DAMAGED", label: msg("It arrived damaged") },
   { value: "WITHDRAWAL", label: msg("I changed my mind (right of withdrawal)") },
+  { value: "CHARGEBACK", label: msg("The buyer's bank is taking the payment back") },
   { value: "OTHER", label: msg("Something else") },
 ];
+/** What a buyer can choose from; the others have their own way in. */
+export const PROBLEM_REASONS = DISPUTE_REASONS.filter((r) => r.value !== "WITHDRAWAL" && r.value !== "CHARGEBACK");
 
 export const REPORT_REASONS = [
   { value: "NOT_HANDMADE", label: msg("It isn't handmade") },

@@ -13,7 +13,7 @@ let client: Stripe | undefined;
 export function stripe(): Stripe {
   const key = env().STRIPE_SECRET_KEY;
   if (!key) throw new Error("STRIPE_SECRET_KEY is not set");
-  return (client ??= new Stripe(key, { appInfo: { name: "woolup" }, maxNetworkRetries: 2 }));
+  return (client ??= new Stripe(key, { appInfo: { name: "woolup" }, maxNetworkRetries: 2, timeout: 12_000 }));
 }
 
 export function paymentProvider(): PaymentProvider {
@@ -47,20 +47,32 @@ export async function createCheckoutSession(input: { orderId: string; orderNumbe
   return { id: session.id, url: session.url };
 }
 
+export type Payment = { paymentIntentId?: string; chargeId?: string };
+const idOf = (value: string | { id: string } | null | undefined) => (typeof value === "string" ? value : value?.id);
+
+/** Null while a slow payment method, such as a bank debit, is still on its way. */
+export async function paymentOf(session: Stripe.Checkout.Session): Promise<Payment | null> {
+  if (session.payment_status !== "paid") return null;
+  const paymentIntentId = idOf(session.payment_intent);
+  const intent = paymentIntentId ? await stripe().paymentIntents.retrieve(paymentIntentId) : null;
+  return { paymentIntentId, chargeId: idOf(intent?.latest_charge) };
+}
+
 /**
- * Closes an unpaid session so it can't be paid after we release the stock.
- * Returns false when it's too late because the buyer already paid.
+ * Closes an unpaid session so it can't be paid after we release the stock. When it's too late
+ * because the buyer already paid, it says so, together with the payment if that arrived.
  */
-export async function closeCheckoutSession(sessionId: string): Promise<boolean> {
-  const session = await stripe().checkout.sessions.retrieve(sessionId);
-  if (session.status === "complete") return false;
-  if (session.status === "expired") return true;
-  try {
-    await stripe().checkout.sessions.expire(sessionId);
-    return true;
-  } catch {
-    return (await stripe().checkout.sessions.retrieve(sessionId)).status === "expired";
+export async function closeCheckoutSession(sessionId: string): Promise<{ closed: true } | { closed: false; payment: Payment | null }> {
+  let session = await stripe().checkout.sessions.retrieve(sessionId);
+  if (session.status === "open") {
+    try {
+      session = await stripe().checkout.sessions.expire(sessionId);
+    } catch {
+      session = await stripe().checkout.sessions.retrieve(sessionId);
+    }
   }
+  if (session.status === "expired") return { closed: true };
+  return { closed: false, payment: session.status === "complete" ? await paymentOf(session) : null };
 }
 
 export async function refundPayment(input: { paymentIntentId: string; amountCents?: number; key: string }): Promise<string> {
@@ -68,7 +80,13 @@ export async function refundPayment(input: { paymentIntentId: string; amountCent
   return refund.id;
 }
 
-export async function transferToSeller(input: { accountId: string; amountCents: number; orderId: string; chargeId: string | null; key: string }): Promise<string> {
+/**
+ * One order has at most one transfer per maker. Looking for it first makes a retry safe even
+ * after Stripe has forgotten the idempotency key, which it does after a day.
+ */
+export async function transferToSeller(input: { accountId: string; amountCents: number; orderId: string; chargeId: string | null; key: string }): Promise<{ id: string; amountCents: number }> {
+  const [existing] = (await stripe().transfers.list({ destination: input.accountId, transfer_group: input.orderId, limit: 1 })).data;
+  if (existing) return { id: existing.id, amountCents: existing.amount - existing.amount_reversed };
   const transfer = await stripe().transfers.create(
     {
       amount: input.amountCents,
@@ -80,7 +98,7 @@ export async function transferToSeller(input: { accountId: string; amountCents: 
     },
     { idempotencyKey: `payout-${input.key}` },
   );
-  return transfer.id;
+  return { id: transfer.id, amountCents: transfer.amount };
 }
 
 export async function reverseTransfer(input: { transferId: string; amountCents: number; key: string }): Promise<string> {

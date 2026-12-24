@@ -66,6 +66,8 @@ export async function changeEmail(_: FormState, form: FormData): Promise<FormSta
       if (isUniqueViolation(error)) throw new UserError("Another account already uses this address.", undefined, "email");
       throw error;
     }
+    // A reset link that is still in the old mailbox must not open the account anymore.
+    await db.userToken.deleteMany({ where: { userId: user.id } });
     await sendVerification({ ...user, email });
     const { t } = translatorFor(user.locale);
     await sendEmail(user.email, {

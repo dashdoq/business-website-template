@@ -8,7 +8,7 @@ import { env } from "@/lib/env";
 import { UserError } from "@/lib/errors";
 import { hashPassword, sign, verifyPassword } from "./crypto";
 import { db } from "./db";
-import { consume } from "./rate-limit";
+import { clientKey, consume } from "./rate-limit";
 
 export const SESSION_COOKIE = () => (env().APP_URL.startsWith("https") ? "__Secure-woolup.session" : "woolup.session");
 
@@ -60,7 +60,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => ({
       async authorize(input) {
         const email = String(input?.email ?? "").trim().toLowerCase().slice(0, 254);
         const password = String(input?.password ?? "").slice(0, 200);
-        if (!(await consume(`login:${sign("login", email).slice(0, 22)}`, 10, 15 * 60))) throw new LoginLimited();
+        // Tight per account and visitor, wider per account: a stranger who keeps guessing is
+        // stopped without locking the owner out.
+        const account = sign("login", email).slice(0, 22);
+        if (!(await consume(`login:${account}:${await clientKey()}`, 10, 15 * 60)) || !(await consume(`login:${account}`, 100, 15 * 60))) throw new LoginLimited();
         const user = await checkCredentials(email, password);
         if (!user) return null;
         if (user.suspendedAt) throw new LoginSuspended();

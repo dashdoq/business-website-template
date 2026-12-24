@@ -109,6 +109,12 @@ export async function saveProduct(sellerId: string, id: string | null, input: Pr
       if (!count) throw new UserError("Stock for size {size} changed while you were editing, probably because of a sale. Reload the page and try again.", { size: v.size });
     }
     await syncStock([current.id], tx);
+    if (current.status === "PUBLISHED") {
+      // Buyers can order this right now, so it has to stay complete. Selling out is fine.
+      const saved = await tx.product.findUniqueOrThrow({ where: { id: current.id }, include: forChecklist });
+      const [problem] = publishProblems(saved).filter((p) => p !== NO_STOCK);
+      if (problem) throw new UserError(problem);
+    }
     return current.id;
   });
   await discardImages(removedKeys);
@@ -127,6 +133,8 @@ const forChecklist = {
   images: true, variants: true, category: true, shippingProfile: { include: { rates: true } }, seller: { include: { legal: true } },
 } satisfies Prisma.ProductInclude;
 
+const NO_STOCK = msg("Set how many are available.");
+
 /** Everything that still has to be done before a piece can go live. Empty means ready. */
 export function publishProblems(p: Prisma.ProductGetPayload<{ include: typeof forChecklist }>): string[] {
   const problems: string[] = [];
@@ -139,7 +147,7 @@ export function publishProblems(p: Prisma.ProductGetPayload<{ include: typeof fo
   else if (materials.reduce((sum, m) => sum + m.percent, 0) !== 100) problems.push(msg("The material percentages must add up to 100."));
   if (!p.colors.length) problems.push(msg("Choose at least one colour."));
   if (!p.care.length) problems.push(msg("Choose at least one care instruction."));
-  if (!p.variants.some((v) => v.quantity > 0)) problems.push(msg("Set how many are available."));
+  if (!p.variants.some((v) => v.quantity > 0)) problems.push(NO_STOCK);
   if (!p.shippingProfile?.rates.length) problems.push(msg("Choose where you send it and what that costs."));
   if (p.category?.slug === "baby" && !p.safetyInfo) problems.push(msg("Add safety information. It is required for baby clothing."));
   if (!p.seller.legal) problems.push(msg("Fill in your seller details under Account settings."));
