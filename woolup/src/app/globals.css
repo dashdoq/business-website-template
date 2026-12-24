@@ -193,3 +193,11 @@
     to { clip-path: inset(0 -2px 0 0); }
   }
 }
+
+/* The shop filters fold away on phones and are always there on wide screens. */
+@media (min-width: 64rem) {
+  details.group\/filters::details-content {
+    content-visibility: visible;
+    block-size: auto;
+  }
+}
