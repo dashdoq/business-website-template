@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import {
   createContext,
   startTransition,
@@ -36,7 +35,6 @@ type ActionFormProps = Omit<ComponentProps<"form">, "action" | "children"> & {
 export function ActionForm({ action, children, resetOnSuccess, hideMessage, onSuccess, className, ...props }: ActionFormProps) {
   const [state, dispatch, pending] = useActionState(action, idle);
   const form = useRef<HTMLFormElement>(null);
-  const router = useRouter();
   const succeeded = useRef(onSuccess);
   useEffect(() => {
     succeeded.current = onSuccess;
@@ -46,13 +44,11 @@ export function ActionForm({ action, children, resetOnSuccess, hideMessage, onSu
     if (state.status === "success") {
       if (resetOnSuccess) form.current?.reset();
       succeeded.current?.(state);
-      if (state.redirectTo?.startsWith("http")) window.location.assign(state.redirectTo);
-      else if (state.redirectTo) router.push(state.redirectTo);
     }
     if (state.status === "error" && state.errors) {
       form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
     }
-  }, [state, resetOnSuccess, router]);
+  }, [state, resetOnSuccess]);
 
   return (
     <FormContext value={{ state, pending }}>

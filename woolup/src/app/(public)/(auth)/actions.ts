@@ -15,6 +15,8 @@ import { limitBy, limitByClient } from "@/server/rate-limit";
 import { parseForm, runAction } from "@/server/run-action";
 import { assertHuman } from "@/server/spam";
 
+const HOME = { ADMIN: "/admin", SELLER: "/dashboard", BUYER: "/" } as const;
+
 const loginSchema = z.object({ email: emailField, password: requiredText(msg("Enter your password.")) });
 
 export async function login(_: FormState, form: FormData): Promise<FormState> {
@@ -31,7 +33,7 @@ export async function login(_: FormState, form: FormData): Promise<FormState> {
     }
     const user = await db.user.findUniqueOrThrow({ where: { email } });
     await mergeGuestCart(user.id);
-    return { redirectTo: safeNext(form.get("next"), user.role === "ADMIN" ? "/admin" : "/") };
+    return { redirectTo: safeNext(form.get("next"), HOME[user.role]) };
   });
 }
 

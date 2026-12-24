@@ -4,7 +4,6 @@ export type FormState = {
   at?: number;
   message?: string;
   errors?: Record<string, string>;
-  redirectTo?: string;
   data?: Record<string, string>;
 };
 

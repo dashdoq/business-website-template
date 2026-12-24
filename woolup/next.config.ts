@@ -1,8 +1,13 @@
 import type { NextConfig } from "next";
 
+// This folder is a complete project, even when it sits inside a larger repository.
+const root = import.meta.dirname;
+
 const config: NextConfig = {
   // `next start` and the self-contained Docker image need different output.
   output: process.env.BUILD_STANDALONE ? "standalone" : undefined,
+  outputFileTracingRoot: root,
+  turbopack: { root },
   poweredByHeader: false,
   agentRules: false,
   reactStrictMode: true,

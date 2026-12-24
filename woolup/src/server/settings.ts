@@ -37,9 +37,11 @@ export type SettingKey = keyof typeof schemas;
 export type Settings = { [K in SettingKey]: z.infer<(typeof schemas)[K]> };
 
 const TTL = 5_000;
-let memo: { at: number; value: Settings } | undefined;
+/** Kept on globalThis because the proxy and the pages are separate bundles in one process. */
+const shared = globalThis as unknown as { woolupSettings?: { at: number; value: Settings } };
 
 export async function getSettings(): Promise<Settings> {
+  const memo = shared.woolupSettings;
   if (memo && Date.now() - memo.at < TTL) return memo.value;
   const rows = await db.siteSetting.findMany();
   const read = <K extends SettingKey>(key: K): Settings[K] => {
@@ -55,7 +57,7 @@ export async function getSettings(): Promise<Settings> {
   };
   const forced = env().LAUNCH_MODE;
   if (forced) value.launch = { ...value.launch, mode: forced };
-  memo = { at: Date.now(), value };
+  shared.woolupSettings = { at: Date.now(), value };
   return value;
 }
 
@@ -64,11 +66,11 @@ export async function updateSettings<K extends SettingKey>(key: K, patch: Partia
   const current = schemas[key].safeParse(row?.value ?? {});
   const value = schemas[key].parse({ ...(current.success ? current.data : {}), ...patch });
   await db.siteSetting.upsert({ where: { key }, create: { key, value }, update: { value } });
-  memo = undefined;
+  shared.woolupSettings = undefined;
 }
 
 export const clearSettingsCache = () => {
-  memo = undefined;
+  shared.woolupSettings = undefined;
 };
 
 export const isLive = async () => (await getSettings()).launch.mode === "live";

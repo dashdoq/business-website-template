@@ -53,7 +53,7 @@ function contentSecurityPolicy(nonce: string): string {
     "font-src 'self'",
     `connect-src 'self'${dev ? " ws:" : ""}`,
     "frame-src https://challenges.cloudflare.com",
-    "form-action 'self'",
+    "form-action 'self' https://checkout.stripe.com https://connect.stripe.com",
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "object-src 'none'",

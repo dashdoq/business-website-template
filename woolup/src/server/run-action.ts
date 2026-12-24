@@ -1,4 +1,4 @@
-import { unstable_rethrow } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { ZodError, type z } from "zod";
 import { getT } from "@/i18n/server";
 import { UserError } from "@/lib/errors";
@@ -11,11 +11,13 @@ export async function runAction(work: () => Promise<Success | void>): Promise<Fo
   const { t, path } = await getT();
   try {
     const result = (await work()) ?? {};
+    // Redirecting here rather than in the browser: the action may have refreshed the page,
+    // and with it removed the very form that would have to react.
+    if (result.redirectTo) redirect(result.redirectTo.startsWith("/") ? path(result.redirectTo) : result.redirectTo);
     return {
       status: "success",
       at: Date.now(),
       message: result.message && t(result.message),
-      redirectTo: result.redirectTo && path(result.redirectTo),
       data: result.data,
     };
   } catch (error) {
