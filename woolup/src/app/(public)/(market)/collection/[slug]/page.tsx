@@ -27,7 +27,7 @@ export default async function CollectionPage({ params }: Props) {
     <Container className="pt-9 pb-24 md:pt-13">
       <h1 className="text-title">{c.title}</h1>
       {c.description && <p className="mt-3 max-w-2xl text-lg text-muted">{c.description}</p>}
-      <div className="mt-10">{c.products.length ? <ProductGrid products={c.products.map((p) => p.product)} priorityCount={4} /> : <EmptyState title={t("Everything here is gone")}>{t("New pieces are added regularly.")}</EmptyState>}</div>
+      <div className="mt-10">{c.products.length ? <ProductGrid heading="h2" products={c.products.map((p) => p.product)} priorityCount={4} /> : <EmptyState title={t("Everything here is gone")}>{t("New pieces are added regularly.")}</EmptyState>}</div>
     </Container>
   );
 }

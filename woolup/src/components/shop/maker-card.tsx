@@ -8,7 +8,7 @@ import type { SellerCardData } from "@/server/catalog";
 import { mediaUrl } from "@/server/storage";
 import { Avatar } from "./avatar";
 
-export async function MakerCard({ seller }: { seller: SellerCardData }) {
+export async function MakerCard({ seller, heading: Heading = "h3" }: { seller: SellerCardData; heading?: "h2" | "h3" }) {
   const { t, locale } = await getT();
   const country = countryName(seller.country, locale);
   const badge = sortBadges(seller.badges.map((b) => b.type))[0];
@@ -24,11 +24,11 @@ export async function MakerCard({ seller }: { seller: SellerCardData }) {
       <div className="mt-4 flex items-start gap-4">
         <Avatar name={seller.shopName} imageKey={seller.avatarKey} className="size-14" />
         <div className="min-w-0">
-          <h3 className="text-heading">
+          <Heading className="text-heading">
             <Link href={`/maker/${seller.slug}`} className="after:absolute after:inset-0 group-hover:underline group-hover:underline-offset-4">
               {seller.shopName}
             </Link>
-          </h3>
+          </Heading>
           <p className="text-muted">{seller.city ? t("{city}, {country}", { city: seller.city, country }) : country}</p>
           {badge && <MakerBadge type={badge} className="z-10 mt-2" />}
         </div>

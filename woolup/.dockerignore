@@ -1,0 +1,13 @@
+node_modules
+.next
+.data
+.env
+.env.*
+!.env.example
+.git
+src/generated
+test-results
+playwright-report
+tests
+docs
+*.tsbuildinfo

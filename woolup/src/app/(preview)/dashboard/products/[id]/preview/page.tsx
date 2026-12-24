@@ -21,7 +21,7 @@ export default async function PreviewPage({ params }: { params: Promise<{ id: st
   const missing = await getChecklist(product.id, seller.id);
   return (
     <>
-      <div className="sticky top-0 z-40 bg-charcoal text-ivory">
+      <header className="sticky top-0 z-40 bg-charcoal text-ivory">
         <Container className="flex flex-wrap items-center justify-between gap-3 py-3">
           <p>{product.status === "PUBLISHED" ? t("This is how buyers see it.") : missing.length ? t("Preview. A few things are still missing before you can publish it.") : t("Preview. Buyers can't see this yet.")}</p>
           <div className="flex items-center gap-4">
@@ -29,7 +29,7 @@ export default async function PreviewPage({ params }: { params: Promise<{ id: st
             {product.status !== "PUBLISHED" && !missing.length && <ActionButton action={publish} fields={{ id: product.id }} size="sm">{t("Publish")}</ActionButton>}
           </div>
         </Container>
-      </div>
+      </header>
       <main id="content"><ProductView product={product} country={user.country} preview /></main>
     </>
   );

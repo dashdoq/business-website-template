@@ -43,7 +43,7 @@ export async function MarketHome() {
           <div className="sewn-label max-w-xl rounded-sm bg-ivory px-7 py-10 sm:px-11 md:py-13">
             <h1 className="text-title">{home.heroTitle}</h1>
             <p className="mt-4 text-lg text-muted">{home.heroText}</p>
-            <form action="/shop" role="search" className="mt-7 flex gap-2">
+            <form action="/shop" role="search" aria-label={t("Search")} className="mt-7 flex gap-2">
               <input name="q" type="search" maxLength={100} aria-label={t("Search handmade knitwear")} placeholder={t("A blue sweater, tiny mittens…")} className="field" />
               <button type="submit" className={buttonClass({}, "after:hidden")}>
                 <Search className="size-5" aria-hidden />

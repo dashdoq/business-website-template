@@ -87,7 +87,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Params 
             </ul>
           )}
           {items.length ? (
-            <ProductGrid products={items} className="lg:grid-cols-3" priorityCount={3} />
+            <ProductGrid heading="h2" products={items} className="lg:grid-cols-3" priorityCount={3} />
           ) : (
             <EmptyState title={t("Nothing like that yet")} action={<ButtonLink href="/shop" variant="secondary">{t("See everything")}</ButtonLink>}>
               {t("Remove a filter or try a broader word. Many makers also knit to order, so you can ask for what you have in mind.")}

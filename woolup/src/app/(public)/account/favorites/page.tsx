@@ -25,7 +25,7 @@ export default async function FavoritesPage() {
     <>
       <PageHeader title={t("Favourites and lists")} />
       {favorites.length ? (
-        <ProductGrid products={favorites.map((f) => f.product)} className="lg:grid-cols-3" />
+        <ProductGrid heading="h2" products={favorites.map((f) => f.product)} className="lg:grid-cols-3" />
       ) : (
         <EmptyState title={t("Nothing saved yet")} action={<ButtonLink href="/shop">{t("Look around")}</ButtonLink>}>{t("Tap the heart on a piece you love and it waits for you here.")}</EmptyState>
       )}

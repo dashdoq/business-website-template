@@ -15,7 +15,7 @@ export default async function SharedList({ params }: { params: Promise<{ token: 
     <Container className="pt-9 pb-24 md:pt-13">
       <h1 className="text-title">{list.name}</h1>
       <p className="mt-3 mb-10 text-lg text-muted">{t("A wish list by {name}", { name: list.user.name.split(" ")[0]! })}</p>
-      {list.items.length ? <ProductGrid products={list.items.map((i) => i.product)} /> : <EmptyState title={t("This list is empty")} />}
+      {list.items.length ? <ProductGrid heading="h2" products={list.items.map((i) => i.product)} /> : <EmptyState title={t("This list is empty")} />}
     </Container>
   );
 }

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { ADMIN } from "./setup";
-import { actLikeAPerson, linkFromEmail, login, visitor } from "./helpers";
+import { actLikeAPerson, checkPage, linkFromEmail, login, visitor } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -15,6 +15,8 @@ test.beforeAll(async ({ browser }) => {
 test("before launch, only the landing page is public", async () => {
   await anyone.goto("/");
   await expect(anyone.getByRole("heading", { level: 1 })).toHaveText("Your knitting deserves to be discovered.");
+  await checkPage(anyone, "/");
+  await checkPage(anyone, "/join/manage?id=x&key=y");
   for (const path of ["/shop", "/makers", "/cart", "/register", "/dashboard"]) {
     await anyone.goto(path);
     await expect(anyone).toHaveURL(/3100\/$/);

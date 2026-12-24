@@ -55,11 +55,10 @@ export function Table({ head, children, className }: { head: ReactNode[]; childr
       <table className="w-full min-w-160 border-collapse text-left text-[0.9688rem]">
         <thead>
           <tr className="border-b-2 border-charcoal/80">
-            {head.map((h, i) => (
-              <th key={i} scope="col" className="py-2.5 pr-5 font-semibold last:pr-0">
-                {h}
-              </th>
-            ))}
+            {head.map((h, i) =>
+              // A column of buttons has no title, and an empty header cell confuses screen readers.
+              h === "" ? <td key={i} /> : <th key={i} scope="col" className="py-2.5 pr-5 font-semibold last:pr-0">{h}</th>,
+            )}
           </tr>
         </thead>
         <tbody className="[&>tr]:border-b [&>tr]:border-line [&_td]:py-3.5 [&_td]:pr-5 [&_td]:align-top [&_td:last-child]:pr-0">{children}</tbody>

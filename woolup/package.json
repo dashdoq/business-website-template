@@ -22,6 +22,7 @@
     "db:demo:clear": "tsx prisma/demo.ts --clear",
     "admin:create": "tsx scripts/create-admin.ts",
     "images:generate": "tsx scripts/knit/generate.ts",
+    "images:social": "tsx scripts/social-image.ts",
     "i18n:extract": "tsx scripts/i18n-extract.ts"
   },
   "dependencies": {

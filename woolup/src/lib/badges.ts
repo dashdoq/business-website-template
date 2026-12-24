@@ -36,7 +36,7 @@ export const BADGES: Record<BadgeType, BadgeInfo> = {
       ".........",
     ],
     ground: "#EADBC2",
-    yarn: "#A8492A",
+    yarn: "#8F3B20",
   },
   FOUNDING_MAKER: {
     name: msg("Founding Maker"),

@@ -30,8 +30,9 @@ export function AccountMenu({ items, name }: { items: MenuItem[]; name?: string 
 
   return (
     <details ref={details} className="relative">
-      <summary aria-label={t("Your account")} className="flex h-11 min-w-11 list-none items-center justify-center gap-2 rounded-sm px-2 hover:bg-cream [&::-webkit-details-marker]:hidden">
+      <summary className="flex h-11 min-w-11 list-none items-center justify-center gap-2 rounded-sm px-2 hover:bg-cream [&::-webkit-details-marker]:hidden">
         <UserRound className="size-5.5" strokeWidth={1.6} />
+        <span className="sr-only">{t("Your account")}</span>
         <span className="hidden max-w-32 truncate lg:block">{name ?? t("Log in")}</span>
       </summary>
       <div className="absolute right-0 z-50 mt-1 w-64 rounded-sm border border-line bg-white py-2 shadow-xl">

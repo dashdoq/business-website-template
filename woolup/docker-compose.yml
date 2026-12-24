@@ -1,0 +1,60 @@
+# Runs the whole site on one machine. Settings come from .env (copy .env.example first).
+#   docker compose up -d --build
+#   docker compose run --rm tools npm run admin:create
+# Only the database, for development:
+#   docker compose up -d db
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: woolup
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-woolup}
+      POSTGRES_DB: woolup
+    volumes: ["database:/var/lib/postgresql/data"]
+    # Reachable from this machine only.
+    ports: ["127.0.0.1:5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U woolup"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  migrate:
+    build: { context: ., target: tools }
+    command: sh -c "npm run db:deploy && npm run db:seed"
+    env_file: .env
+    environment: &database
+      DATABASE_URL: postgresql://woolup:${POSTGRES_PASSWORD:-woolup}@db:5432/woolup
+    depends_on:
+      db: { condition: service_healthy }
+
+  app:
+    build: { context: ., target: app }
+    env_file: .env
+    environment: *database
+    volumes: ["files:/app/.data"]
+    # Put a reverse proxy with HTTPS in front, see docs/deployment.md.
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  # Releases unpaid reservations, completes delivered orders and applies retention periods.
+  maintenance:
+    image: curlimages/curl:8.11.1
+    env_file: .env
+    command: sh -c 'while true; do sleep 300; curl -fsS -m 280 -X POST -H "Authorization: Bearer $$CRON_SECRET" http://app:3000/api/cron/maintenance || true; done'
+    depends_on:
+      app: { condition: service_healthy }
+    restart: unless-stopped
+
+  tools:
+    build: { context: ., target: tools }
+    env_file: .env
+    environment: *database
+    profiles: [tools]
+
+volumes:
+  database:
+  files:

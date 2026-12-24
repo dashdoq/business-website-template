@@ -20,15 +20,17 @@ export const SERVER_ENV = {
 export default defineConfig({
   testDir: "tests/e2e",
   globalSetup: "./tests/e2e/setup.ts",
-  // The first file takes the site from pre-launch to a completed order, so the order matters.
-  workers: 1,
+  // The journey opens the marketplace, so everything that needs it open comes afterwards.
+  fullyParallel: true,
+  workers: 4,
   timeout: 60_000,
   expect: { timeout: 10_000 },
   reporter: "list",
   use: { baseURL: SERVER_ENV.APP_URL, actionTimeout: 15_000, trace: "retain-on-failure", locale: "en-GB" },
   projects: [
     { name: "journey", testMatch: "journey.spec.ts", use: devices["Desktop Chrome"] },
-    { name: "pages", testMatch: "pages.spec.ts", dependencies: ["journey"], use: devices["Desktop Chrome"] },
+    { name: "demo", testMatch: "demo.setup.ts", dependencies: ["journey"] },
+    { name: "pages", testMatch: "pages.spec.ts", dependencies: ["demo"], use: devices["Desktop Chrome"] },
   ],
   webServer: {
     command: `${process.env.E2E_SKIP_BUILD ? "" : "npm run build && "}npx next start -p ${PORT}`,

@@ -75,7 +75,7 @@ async function MarketHeader() {
         <Link href="/" className="text-[1.6rem] sm:text-[1.75rem]" aria-label={t("woolup home")}>
           <Logo />
         </Link>
-        <form action="/shop" role="search" className="ml-auto hidden max-w-xl flex-1 md:block lg:ml-0">
+        <form action="/shop" role="search" aria-label={t("Search the whole shop")} className="ml-auto hidden max-w-xl flex-1 md:block lg:ml-0">
           <SearchInput label={t("Search handmade knitwear")} />
         </form>
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
@@ -92,7 +92,7 @@ async function MarketHeader() {
         </div>
       </Container>
       <Container className="pb-3 md:hidden">
-        <form action="/shop" role="search">
+        <form action="/shop" role="search" aria-label={t("Search the whole shop")}>
           <SearchInput label={t("Search handmade knitwear")} />
         </form>
       </Container>

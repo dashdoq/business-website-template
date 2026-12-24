@@ -40,7 +40,7 @@ export default async function Makers({ searchParams }: { searchParams: Promise<{
         clear={t("Clear")}
       />
       {makers.length ? (
-        <ul className="grid gap-x-8 gap-y-14 sm:grid-cols-2 lg:grid-cols-3">{makers.map((m) => <li key={m.id}><MakerCard seller={m} /></li>)}</ul>
+        <ul className="grid gap-x-8 gap-y-14 sm:grid-cols-2 lg:grid-cols-3">{makers.map((m) => <li key={m.id}><MakerCard heading="h2" seller={m} /></li>)}</ul>
       ) : (
         <EmptyState title={t("No makers found")}>{t("Try another country or a shorter name.")}</EmptyState>
       )}
