@@ -1,0 +1,205 @@
+import type { DisputeReason, ReportTarget } from "@/generated/prisma/client";
+import { translatorFor } from "@/i18n/server";
+import { DAY } from "@/lib/dates";
+import { env } from "@/lib/env";
+import { UserError } from "@/lib/errors";
+import { formatMoney } from "@/lib/money";
+import { audit } from "./audit";
+import { refreshSellerStanding } from "./badges";
+import { db } from "./db";
+import { sendEmail } from "./email";
+import { grossOf, refund, releasePayout } from "./orders";
+
+// ───────────────────────── Reviews ─────────────────────────
+
+export async function createReview(user: { id: string; name: string }, orderItemId: string, rating: number, body: string): Promise<void> {
+  const item = await db.orderItem.findFirst({
+    where: { id: orderItemId, sellerOrder: { status: "COMPLETED", order: { buyerId: user.id } } },
+    include: { review: true, sellerOrder: { include: { seller: { include: { user: true } } } } },
+  });
+  if (!item) throw new UserError("You can review a piece once you've received it.");
+  if (item.review) throw new UserError("You already reviewed this piece.");
+  const { seller } = item.sellerOrder;
+  await db.review.create({ data: { orderItemId, productId: item.productId, sellerId: seller.id, authorId: user.id, authorName: user.name.split(" ")[0]!, rating, body } });
+  await refreshSellerStanding(seller.id);
+  const { t } = translatorFor(seller.user.locale);
+  await sendEmail(seller.user.email, {
+    subject: t("You have a new review"),
+    heading: t("{name} reviewed “{title}”", { name: user.name.split(" ")[0]!, title: item.title }),
+    paragraphs: [t("{rating} out of 5", { rating }), body],
+    button: { label: t("Read and reply"), url: `${env().APP_URL}/dashboard/reviews` },
+  });
+}
+
+export async function replyToReview(sellerId: string, reviewId: string, body: string): Promise<void> {
+  const { count } = await db.review.updateMany({ where: { id: reviewId, sellerId }, data: { sellerReply: body, repliedAt: new Date() } });
+  if (!count) throw new UserError("We couldn't find this review.");
+}
+
+// ───────────────────────── Disputes ─────────────────────────
+
+const DISPUTE_WINDOW_DAYS = 30;
+
+export const canDispute = (so: { status: string; completedAt: Date | null; refundedCents: number; itemsCents: number; shippingCents: number; disputes: { status: string }[] }) =>
+  ["NEW", "IN_PRODUCTION", "SHIPPED", "COMPLETED"].includes(so.status) &&
+  !(so.completedAt && Date.now() - so.completedAt.getTime() > DISPUTE_WINDOW_DAYS * DAY) &&
+  so.refundedCents < grossOf(so) &&
+  !so.disputes.some((d) => d.status === "OPEN" || d.status === "ESCALATED");
+
+export async function openDispute(user: { id: string }, sellerOrderId: string, reason: DisputeReason, description: string): Promise<void> {
+  const so = await db.sellerOrder.findFirst({ where: { id: sellerOrderId, order: { buyerId: user.id } }, include: { disputes: true, seller: { include: { user: true } } } });
+  if (!so || !canDispute(so)) throw new UserError("You can't report a problem on this order anymore. Contact us if you still need help.");
+  await db.$transaction([
+    db.dispute.create({ data: { sellerOrderId, openedById: user.id, reason, description } }),
+    // The maker's money waits until this is settled, unless it was already paid out.
+    db.sellerOrder.updateMany({ where: { id: sellerOrderId, payoutStatus: "READY" }, data: { payoutStatus: "ON_HOLD" } }),
+    db.orderEvent.create({ data: { sellerOrderId, type: "PROBLEM_REPORTED" } }),
+  ]);
+  const { t } = translatorFor(so.seller.user.locale);
+  await sendEmail(so.seller.user.email, {
+    subject: t("A buyer reported a problem"),
+    heading: t("There is a problem with an order"),
+    paragraphs: [description, t("Reply to the buyer as soon as you can. Most problems are solved with one friendly message.")],
+    button: { label: t("Open the order"), url: `${env().APP_URL}/dashboard/orders/${sellerOrderId}` },
+  });
+  await sendEmail(env().SUPPORT_EMAIL, { subject: "New dispute", heading: "A buyer opened a dispute", paragraphs: [reason, description], button: { label: "Open disputes", url: `${env().APP_URL}/admin/disputes` } });
+}
+
+/** Buyer, maker or an administrator adds to the discussion. */
+export async function addDisputeMessage(user: { id: string; role: string }, disputeId: string, body: string): Promise<void> {
+  const dispute = await db.dispute.findUnique({ where: { id: disputeId }, include: { sellerOrder: { include: { order: { include: { buyer: true } }, seller: { include: { user: true } } } } } });
+  const { order, seller } = dispute?.sellerOrder ?? {};
+  const allowed = dispute && (order?.buyerId === user.id || seller?.userId === user.id || user.role === "ADMIN");
+  if (!allowed) throw new UserError("We couldn't find this problem report.");
+  if (!["OPEN", "ESCALATED"].includes(dispute.status)) throw new UserError("This problem report is closed.");
+  await db.disputeMessage.create({ data: { disputeId, authorId: user.id, body } });
+  const targets = [
+    order!.buyer && order!.buyerId !== user.id ? { user: order!.buyer, url: `/account/orders/${order!.number}` } : null,
+    seller!.userId !== user.id ? { user: seller!.user, url: `/dashboard/orders/${dispute.sellerOrderId}` } : null,
+  ];
+  for (const target of targets) {
+    if (!target) continue;
+    const { t } = translatorFor(target.user.locale);
+    await sendEmail(target.user.email, { subject: t("New reply about a reported problem"), heading: t("There is a new reply"), paragraphs: [body], button: { label: t("Read and reply"), url: `${env().APP_URL}${target.url}` } });
+  }
+}
+
+/** Asks woolup to decide. Open to both sides. */
+export async function escalateDispute(user: { id: string }, disputeId: string): Promise<void> {
+  const { count } = await db.dispute.updateMany({
+    where: { id: disputeId, status: "OPEN", sellerOrder: { OR: [{ order: { buyerId: user.id } }, { seller: { userId: user.id } }] } },
+    data: { status: "ESCALATED" },
+  });
+  if (!count) throw new UserError("This problem report can't be passed on anymore.");
+  await sendEmail(env().SUPPORT_EMAIL, { subject: "Dispute needs a decision", heading: "A dispute was passed on to woolup", paragraphs: ["The buyer and the maker couldn't agree."], button: { label: "Open disputes", url: `${env().APP_URL}/admin/disputes` } });
+}
+
+/**
+ * Closes a dispute, with or without a refund, and lets the rest of the money move again.
+ * A maker may refund their own order; only administrators can reject.
+ */
+export async function resolveDispute(disputeId: string, input: { refundCents: number; note: string; actorId: string }): Promise<void> {
+  const dispute = await db.dispute.findUniqueOrThrow({ where: { id: disputeId }, include: { sellerOrder: true } });
+  const before = { status: dispute.status, resolvedAt: null };
+  const { count } = await db.dispute.updateMany({
+    where: { id: disputeId, status: { in: ["OPEN", "ESCALATED"] } },
+    data: { status: input.refundCents > 0 ? "RESOLVED_REFUNDED" : "RESOLVED_REJECTED", refundCents: input.refundCents, resolution: input.note, resolvedAt: new Date() },
+  });
+  if (!count) throw new UserError("This problem report is already closed.");
+  try {
+    await refund(dispute.sellerOrderId, input.refundCents, input.note);
+  } catch (error) {
+    await db.dispute.update({ where: { id: disputeId }, data: { ...before, refundCents: null, resolution: null } });
+    throw error;
+  }
+
+  const so = await db.sellerOrder.findUniqueOrThrow({ where: { id: dispute.sellerOrderId }, include: { order: { include: { buyer: true } }, seller: { include: { user: true } } } });
+  const fully = so.refundedCents >= grossOf(so);
+  // A dispute settles the order: whatever is left goes to the maker now.
+  if (so.payoutStatus !== "PAID") {
+    await db.sellerOrder.update({
+      where: { id: so.id },
+      data: fully ? { status: "CANCELLED", payoutStatus: "CANCELLED" } : so.status === "COMPLETED" ? { payoutStatus: "READY" } : so.status === "SHIPPED" ? { status: "COMPLETED", completedAt: new Date(), payoutStatus: "READY" } : {},
+    });
+  }
+  await db.orderEvent.create({ data: { sellerOrderId: so.id, type: "PROBLEM_RESOLVED", note: input.note } });
+  await refreshSellerStanding(so.sellerId);
+  await releasePayout(so.id);
+  await audit({ actorId: input.actorId, action: "dispute.resolved", target: ["dispute", disputeId], details: { refundCents: input.refundCents } });
+
+  for (const person of [{ user: so.order.buyer, url: `/account/orders/${so.order.number}` }, { user: so.seller.user, url: `/dashboard/orders/${so.id}` }]) {
+    if (!person.user) continue;
+    const { t } = translatorFor(person.user.locale);
+    await sendEmail(person.user.email, {
+      subject: t("The reported problem is settled"),
+      heading: input.refundCents ? t("{amount} was refunded to the buyer", { amount: formatMoney(input.refundCents, person.user.locale) }) : t("The order stands without a refund"),
+      paragraphs: [input.note, t("If you disagree with this decision, reply to this email and a person will look at it again. Your legal rights are not affected.")],
+      button: { label: t("View the order"), url: `${env().APP_URL}${person.url}` },
+    });
+  }
+}
+
+// ───────────────────────── Reports and moderation ─────────────────────────
+
+export async function createReport(input: { targetType: ReportTarget; targetId: string; reason: string; details: string; reporterId: string | null; reporterEmail: string }): Promise<void> {
+  const report = await db.report.create({ data: input });
+  await sendEmail(input.reporterEmail, {
+    subject: "We received your report",
+    heading: "Thank you for telling us",
+    paragraphs: ["We'll look at it and let you know what we decide.", `Your reference is ${report.id}.`],
+  });
+}
+
+export async function decideReport(id: string, action: "ACTIONED" | "DISMISSED", note: string, actorId: string): Promise<void> {
+  const { count } = await db.report.updateMany({ where: { id, status: "OPEN" }, data: { status: action, decisionNote: note, decidedAt: new Date() } });
+  if (!count) throw new UserError("Someone already handled this report.");
+  const report = await db.report.findUniqueOrThrow({ where: { id } });
+  if (action === "ACTIONED") {
+    if (report.targetType === "PRODUCT") await moderateProduct(report.targetId, true, note, actorId);
+    if (report.targetType === "SELLER") await suspendSeller(report.targetId, true, note, actorId);
+    if (report.targetType === "REVIEW") await hideReview(report.targetId, true, actorId);
+  }
+  await audit({ actorId, action: `report.${action.toLowerCase()}`, target: ["report", id], details: { note } });
+  if (report.reporterEmail) {
+    await sendEmail(report.reporterEmail, {
+      subject: "Our decision about your report",
+      heading: action === "ACTIONED" ? "We took action" : "We didn't find a problem",
+      paragraphs: [note, "A person reviewed your report. If you disagree, reply to this email within six months and someone else will look at it again. You can also go to a certified dispute settlement body or a court."],
+    });
+  }
+}
+
+/** The maker always gets the reason and how to object (DSA article 17). */
+const statementOfReasons = (what: string, reason: string) => ({
+  subject: `Our decision about ${what}`,
+  heading: `We restricted ${what}`,
+  paragraphs: [
+    `The reason: ${reason}`,
+    "A person on our team made this decision on the basis of our maker terms or the law. It applies until further notice.",
+    "If you disagree, reply to this email within six months and someone else will review it, free of charge. You can also go to a certified out-of-court dispute settlement body or a court.",
+  ],
+});
+
+export async function moderateProduct(id: string, remove: boolean, reason: string, actorId: string): Promise<void> {
+  const product = await db.product.findUnique({ where: { id }, include: { seller: { include: { user: true } } } });
+  if (!product) throw new UserError("This piece no longer exists.");
+  await db.product.update({ where: { id }, data: remove ? { status: "REMOVED", moderationReason: reason, featuredAt: null } : { status: "PAUSED", moderationReason: null } });
+  await audit({ actorId, action: remove ? "product.removed" : "product.restored", target: ["product", id], details: { reason } });
+  await sendEmail(product.seller.user.email, remove
+    ? statementOfReasons(`your listing “${product.title}”`, reason)
+    : { subject: "Your listing is restored", heading: `“${product.title}” is available again`, paragraphs: ["We reviewed our decision and lifted the restriction. The piece is paused; publish it again whenever you like."], button: { label: "Go to my products", url: `${env().APP_URL}/dashboard/products` } });
+}
+
+export async function suspendSeller(id: string, suspend: boolean, reason: string, actorId: string): Promise<void> {
+  const seller = await db.sellerProfile.findUnique({ where: { id }, include: { user: true } });
+  if (!seller) throw new UserError("This shop no longer exists.");
+  await db.sellerProfile.update({ where: { id }, data: { status: suspend ? "SUSPENDED" : "ACTIVE", ...(suspend ? { featuredAt: null } : {}) } });
+  await audit({ actorId, action: suspend ? "seller.suspended" : "seller.reinstated", target: ["seller", id], details: { reason } });
+  await sendEmail(seller.user.email, suspend ? statementOfReasons("your shop", reason) : { subject: "Your shop is open again", heading: "Your shop is visible again", paragraphs: ["We lifted the suspension. Thank you for your patience."] });
+}
+
+export async function hideReview(id: string, hide: boolean, actorId: string): Promise<void> {
+  const review = await db.review.update({ where: { id }, data: { hiddenAt: hide ? new Date() : null } });
+  await refreshSellerStanding(review.sellerId);
+  await audit({ actorId, action: hide ? "review.hidden" : "review.shown", target: ["review", id] });
+}

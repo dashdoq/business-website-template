@@ -1,0 +1,817 @@
+// woolup data model
+//
+// Conventions
+//  - Money is stored as integer euro cents.
+//  - Percentages that affect money are stored in basis points (1% = 100).
+//  - Orders keep snapshots (title, price, address) so history survives edits and erasure.
+//  - `isDemo` marks demonstration records so they can never be confused with real ones.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────── Accounts ─────────────────────────
+
+enum Role {
+  BUYER
+  SELLER
+  ADMIN
+}
+
+model User {
+  id                 String    @id @default(cuid())
+  email              String    @unique
+  name               String
+  passwordHash       String?
+  role               Role      @default(BUYER)
+  locale             String    @default("en")
+  country            String?   @db.Char(2)
+  emailVerifiedAt    DateTime?
+  marketingConsentAt DateTime?
+  /// Incremented to invalidate every existing session of this user.
+  sessionVersion     Int       @default(0)
+  suspendedAt        DateTime?
+  suspendedReason    String?
+  deletedAt          DateTime?
+  isDemo             Boolean   @default(false)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  tokens          UserToken[]
+  seller          SellerProfile?
+  preRegistration PreRegistration?
+  carts           Cart[]
+  orders          Order[]
+  favorites       Favorite[]
+  wishlists       Wishlist[]
+  follows         Follow[]
+  reviews         Review[]
+  conversations   Conversation[]   @relation("BuyerConversations")
+  messages        Message[]
+  disputesOpened  Dispute[]
+  disputeMessages DisputeMessage[]
+  reports         Report[]
+
+  @@index([role])
+}
+
+enum TokenType {
+  EMAIL_VERIFY
+  PASSWORD_RESET
+}
+
+model UserToken {
+  id        String    @id @default(cuid())
+  userId    String
+  type      TokenType
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+}
+
+// ───────────────────────── Phase 1: pre-registration ─────────────────────────
+
+enum PreRegistrationStatus {
+  PENDING
+  CONFIRMED
+  INVITED
+  ACTIVATED
+}
+
+model PreRegistration {
+  id                          String                @id @default(cuid())
+  email                       String                @unique
+  firstName                   String
+  country                     String                @db.Char(2)
+  products                    String[]
+  link                        String?
+  introduction                String?
+  locale                      String                @default("en")
+  status                      PreRegistrationStatus @default(PENDING)
+  privacyAcceptedAt           DateTime
+  privacyVersion              String
+  marketingConsentAt          DateTime?
+  marketingConsentWithdrawnAt DateTime?
+  confirmTokenHash            String?               @unique
+  confirmedAt                 DateTime?
+  inviteTokenHash             String?               @unique
+  inviteExpiresAt             DateTime?
+  invitedAt                   DateTime?
+  activatedAt                 DateTime?
+  activatedUserId             String?               @unique
+  adminNote                   String?
+  isDemo                      Boolean               @default(false)
+  createdAt                   DateTime              @default(now())
+  updatedAt                   DateTime              @updatedAt
+
+  activatedUser User? @relation(fields: [activatedUserId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([country])
+}
+
+model NewsletterSubscriber {
+  id               String    @id @default(cuid())
+  email            String    @unique
+  locale           String    @default("en")
+  confirmTokenHash String?   @unique
+  confirmedAt      DateTime?
+  unsubscribedAt   DateTime?
+  createdAt        DateTime  @default(now())
+}
+
+// ───────────────────────── Sellers ─────────────────────────
+
+enum SellerStatus {
+  ACTIVE
+  SUSPENDED
+  CLOSED
+}
+
+/// EU consumer law: buyers must be told whether the seller is a trader.
+enum SellerType {
+  PRIVATE
+  TRADER
+}
+
+model SellerProfile {
+  id                    String       @id @default(cuid())
+  userId                String       @unique
+  slug                  String       @unique
+  shopName              String
+  country               String       @db.Char(2)
+  city                  String?
+  tagline               String?
+  story                 String?
+  experienceYears       Int?
+  avatarKey             String?
+  coverKey              String?
+  status                SellerStatus @default(ACTIVE)
+  onVacation            Boolean      @default(false)
+  featuredAt            DateTime?
+  isFounding            Boolean      @default(false)
+  sellerType            SellerType   @default(PRIVATE)
+  sellerTypeDeclaredAt  DateTime?
+  stripeAccountId       String?      @unique
+  stripeDetailsSubmitted Boolean     @default(false)
+  stripePayoutsEnabled  Boolean      @default(false)
+  ratingAverage         Float        @default(0)
+  ratingCount           Int          @default(0)
+  salesCount            Int          @default(0)
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+
+  user             User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  legal            SellerLegal?
+  badges           SellerBadge[]
+  verifications    VerificationRequest[]
+  products         Product[]
+  shippingProfiles ShippingProfile[]
+  sellerOrders     SellerOrder[]
+  followers        Follow[]
+  conversations    Conversation[]
+  reviews          Review[]
+  transactions     Transaction[]
+
+  @@index([status, featuredAt])
+  @@index([country])
+}
+
+/// Legal identity: trader disclosure (DSA art. 30) and platform reporting (DAC7).
+/// Fields ending in `Enc` are AES-256-GCM encrypted by the application.
+model SellerLegal {
+  id                 String    @id @default(cuid())
+  sellerId           String    @unique
+  legalName          String
+  addressLine1       String
+  addressLine2       String?
+  postalCode         String
+  city               String
+  country            String    @db.Char(2)
+  contactEmail       String
+  contactPhone       String?
+  registrationNumber String?
+  vatId              String?
+  tinEnc             String?
+  tinCountry         String?   @db.Char(2)
+  birthDateEnc       String?
+  selfCertifiedAt    DateTime?
+  updatedAt          DateTime  @updatedAt
+
+  seller SellerProfile @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+}
+
+enum BadgeType {
+  WOOLUP_MAKER
+  FOUNDING_MAKER
+  VERIFIED_MAKER
+  TOP_RATED_MAKER
+  EXPERIENCED_MAKER
+}
+
+enum BadgeSource {
+  AUTOMATIC
+  ADMIN
+}
+
+model SellerBadge {
+  id        String      @id @default(cuid())
+  sellerId  String
+  type      BadgeType
+  source    BadgeSource @default(AUTOMATIC)
+  awardedAt DateTime    @default(now())
+  /// An admin removed the badge; automatic rules must not re-award it.
+  revokedAt DateTime?
+
+  seller SellerProfile @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+
+  @@unique([sellerId, type])
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model VerificationRequest {
+  id           String             @id @default(cuid())
+  sellerId     String
+  statement    String
+  /// Private storage keys, visible to the seller and administrators only.
+  evidenceKeys String[]
+  status       VerificationStatus @default(PENDING)
+  decisionNote String?
+  decidedAt    DateTime?
+  createdAt    DateTime           @default(now())
+
+  seller SellerProfile @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+}
+
+model Follow {
+  userId    String
+  sellerId  String
+  createdAt DateTime      @default(now())
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  seller    SellerProfile @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+
+  @@id([userId, sellerId])
+}
+
+// ───────────────────────── Catalogue ─────────────────────────
+
+model Category {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  name        String
+  description String?
+  imageUrl    String?
+  position    Int       @default(0)
+  active      Boolean   @default(true)
+  products    Product[]
+}
+
+enum ProductStatus {
+  DRAFT
+  PUBLISHED
+  /// Hidden by the seller.
+  PAUSED
+  /// Taken down by a moderator.
+  REMOVED
+  /// Deleted by the seller but referenced by past orders.
+  ARCHIVED
+}
+
+model Product {
+  id               String        @id @default(cuid())
+  sellerId         String
+  categoryId       String?
+  slug             String        @unique
+  title            String
+  description      String        @default("")
+  story            String?
+  status           ProductStatus @default(DRAFT)
+  priceCents       Int           @default(0)
+  woolType         String?
+  /// [{ "fibre": "merino", "percent": 80 }] — percentages add up to 100.
+  materials        Json          @default("[]")
+  /// Denormalised fibre keys for filtering.
+  materialKeys     String[]
+  colors           String[]
+  care             String[]
+  careNotes        String?
+  isUnique         Boolean       @default(false)
+  madeToOrder      Boolean       @default(false)
+  acceptsCustom    Boolean       @default(false)
+  productionDays   Int           @default(0)
+  safetyInfo       String?
+  /// Kept in sync with variant quantities inside the same transaction.
+  inStock          Boolean       @default(false)
+  shippingProfileId String?
+  featuredAt       DateTime?
+  moderationReason String?
+  viewCount        Int           @default(0)
+  favoriteCount    Int           @default(0)
+  soldCount        Int           @default(0)
+  publishedAt      DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  seller          SellerProfile       @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  category        Category?           @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  shippingProfile ShippingProfile?    @relation(fields: [shippingProfileId], references: [id], onDelete: SetNull)
+  images          ProductImage[]
+  variants        ProductVariant[]
+  favorites       Favorite[]
+  wishlistItems   WishlistItem[]
+  orderItems      OrderItem[]
+  reviews         Review[]
+  conversations   Conversation[]
+  collections     CollectionProduct[]
+  views           ProductViewDaily[]
+
+  @@index([status, publishedAt(sort: Desc)])
+  @@index([sellerId, status])
+  @@index([categoryId, status])
+  @@index([priceCents])
+}
+
+model ProductImage {
+  id        String  @id @default(cuid())
+  productId String
+  key       String
+  alt       String  @default("")
+  width     Int     @default(0)
+  height    Int     @default(0)
+  /// Position 0 is the main photograph.
+  position  Int
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, position])
+}
+
+/// Every product has at least one variant; stock lives here.
+model ProductVariant {
+  id           String      @id @default(cuid())
+  productId    String
+  size         String
+  measurements String?
+  quantity     Int         @default(1)
+  position     Int         @default(0)
+  product      Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  cartItems    CartItem[]
+  orderItems   OrderItem[]
+
+  @@index([productId])
+  @@index([size])
+}
+
+model ProductViewDaily {
+  productId String
+  day       DateTime @db.Date
+  count     Int      @default(0)
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([productId, day])
+}
+
+model Collection {
+  id          String              @id @default(cuid())
+  slug        String              @unique
+  title       String
+  description String?
+  imageUrl    String?
+  active      Boolean             @default(false)
+  position    Int                 @default(0)
+  createdAt   DateTime            @default(now())
+  products    CollectionProduct[]
+}
+
+model CollectionProduct {
+  collectionId String
+  productId    String
+  position     Int        @default(0)
+  collection   Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  product      Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([collectionId, productId])
+}
+
+model ShippingProfile {
+  id        String         @id @default(cuid())
+  sellerId  String
+  name      String
+  createdAt DateTime       @default(now())
+  seller    SellerProfile  @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  rates     ShippingRate[]
+  products  Product[]
+
+  @@index([sellerId])
+}
+
+model ShippingRate {
+  id              String          @id @default(cuid())
+  profileId       String
+  country         String          @db.Char(2)
+  firstItemCents  Int
+  extraItemCents  Int             @default(0)
+  minDays         Int
+  maxDays         Int
+  profile         ShippingProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, country])
+  @@index([country])
+}
+
+// ───────────────────────── Buying ─────────────────────────
+
+model Favorite {
+  userId    String
+  productId String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([userId, productId])
+}
+
+model Wishlist {
+  id         String         @id @default(cuid())
+  userId     String
+  name       String
+  /// Set when the owner shares the list; anyone with the link can view it.
+  shareToken String?        @unique
+  createdAt  DateTime       @default(now())
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items      WishlistItem[]
+
+  @@index([userId])
+}
+
+model WishlistItem {
+  wishlistId String
+  productId  String
+  createdAt  DateTime @default(now())
+  wishlist   Wishlist @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([wishlistId, productId])
+}
+
+model Cart {
+  id        String     @id @default(cuid())
+  userId    String?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  user      User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items     CartItem[]
+
+  @@index([userId])
+  @@index([updatedAt])
+}
+
+model CartItem {
+  id        String         @id @default(cuid())
+  cartId    String
+  variantId String
+  quantity  Int
+  createdAt DateTime       @default(now())
+  cart      Cart           @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  variant   ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@unique([cartId, variantId])
+}
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  PAID
+  EXPIRED
+}
+
+enum PaymentProvider {
+  STRIPE
+  SIMULATED
+}
+
+/// One checkout. Split into one SellerOrder per maker.
+model Order {
+  id                    String          @id @default(cuid())
+  number                String          @unique
+  buyerId               String?
+  email                 String
+  status                OrderStatus     @default(PENDING_PAYMENT)
+  itemsCents            Int
+  shippingCents         Int
+  totalCents            Int
+  shipName              String
+  shipLine1             String
+  shipLine2             String?
+  shipPostalCode        String
+  shipCity              String
+  shipCountry           String          @db.Char(2)
+  provider              PaymentProvider
+  stripeSessionId       String?         @unique
+  stripePaymentIntentId String?         @unique
+  stripeChargeId        String?
+  /// Stock is held for this order until then.
+  reservedUntil         DateTime
+  paidAt                DateTime?
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  buyer        User?         @relation(fields: [buyerId], references: [id], onDelete: SetNull)
+  sellerOrders SellerOrder[]
+
+  @@index([buyerId, createdAt])
+  @@index([status, reservedUntil])
+}
+
+enum FulfilmentStatus {
+  AWAITING_PAYMENT
+  NEW
+  IN_PRODUCTION
+  SHIPPED
+  COMPLETED
+  CANCELLED
+}
+
+enum PayoutStatus {
+  NOT_DUE
+  ON_HOLD
+  READY
+  PAID
+  CANCELLED
+}
+
+model SellerOrder {
+  id              String           @id @default(cuid())
+  orderId         String
+  sellerId        String
+  status          FulfilmentStatus @default(AWAITING_PAYMENT)
+  itemsCents      Int
+  shippingCents   Int
+  /// Rate at the time of purchase; later changes never affect past orders.
+  commissionBps   Int
+  commissionCents Int
+  refundedCents   Int              @default(0)
+  sellerType      SellerType
+  minDeliveryDays Int
+  maxDeliveryDays Int
+  carrier         String?
+  trackingNumber  String?
+  trackingUrl     String?
+  shippedAt       DateTime?
+  completedAt     DateTime?
+  payoutStatus    PayoutStatus     @default(NOT_DUE)
+  payoutCents     Int?
+  payoutError     String?
+  stripeTransferId String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  order        Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  seller       SellerProfile @relation(fields: [sellerId], references: [id])
+  items        OrderItem[]
+  events       OrderEvent[]
+  disputes     Dispute[]
+  transactions Transaction[]
+
+  @@index([sellerId, status])
+  @@index([orderId])
+  @@index([payoutStatus])
+}
+
+model OrderItem {
+  id            String          @id @default(cuid())
+  sellerOrderId String
+  productId     String?
+  variantId     String?
+  title         String
+  size          String
+  imageKey      String?
+  unitCents     Int
+  quantity      Int
+  sellerOrder   SellerOrder     @relation(fields: [sellerOrderId], references: [id], onDelete: Cascade)
+  product       Product?        @relation(fields: [productId], references: [id], onDelete: SetNull)
+  variant       ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  review        Review?
+
+  @@index([sellerOrderId])
+}
+
+model OrderEvent {
+  id            String      @id @default(cuid())
+  sellerOrderId String
+  type          String
+  note          String?
+  createdAt     DateTime    @default(now())
+  sellerOrder   SellerOrder @relation(fields: [sellerOrderId], references: [id], onDelete: Cascade)
+
+  @@index([sellerOrderId, createdAt])
+}
+
+enum TransactionType {
+  SALE
+  COMMISSION
+  REFUND
+  COMMISSION_REFUND
+  PAYOUT
+  PAYOUT_REVERSAL
+}
+
+/// Append-only ledger from the maker's point of view (positive = in their favour).
+model Transaction {
+  id            String          @id @default(cuid())
+  sellerId      String
+  sellerOrderId String?
+  type          TransactionType
+  amountCents   Int
+  externalId    String?
+  note          String?
+  createdAt     DateTime        @default(now())
+  seller        SellerProfile   @relation(fields: [sellerId], references: [id])
+  sellerOrder   SellerOrder?    @relation(fields: [sellerOrderId], references: [id], onDelete: SetNull)
+
+  @@index([sellerId, createdAt])
+}
+
+/// Processed webhook events, for idempotency.
+model StripeEvent {
+  id        String   @id
+  type      String
+  createdAt DateTime @default(now())
+}
+
+model Review {
+  id          String        @id @default(cuid())
+  orderItemId String        @unique
+  productId   String?
+  sellerId    String
+  authorId    String?
+  authorName  String
+  rating      Int
+  body        String
+  sellerReply String?
+  repliedAt   DateTime?
+  hiddenAt    DateTime?
+  createdAt   DateTime      @default(now())
+  orderItem   OrderItem     @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  product     Product?      @relation(fields: [productId], references: [id], onDelete: SetNull)
+  seller      SellerProfile @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  author      User?         @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([sellerId, createdAt])
+  @@index([productId, createdAt])
+}
+
+enum ConversationKind {
+  QUESTION
+  CUSTOM_REQUEST
+}
+
+model Conversation {
+  id            String           @id @default(cuid())
+  buyerId       String
+  sellerId      String
+  productId     String?
+  kind          ConversationKind @default(QUESTION)
+  lastMessageAt DateTime         @default(now())
+  buyerReadAt   DateTime?
+  sellerReadAt  DateTime?
+  createdAt     DateTime         @default(now())
+  buyer         User             @relation("BuyerConversations", fields: [buyerId], references: [id], onDelete: Cascade)
+  seller        SellerProfile    @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  product       Product?         @relation(fields: [productId], references: [id], onDelete: SetNull)
+  messages      Message[]
+
+  @@index([buyerId, lastMessageAt])
+  @@index([sellerId, lastMessageAt])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  senderId       String?
+  body           String
+  createdAt      DateTime     @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User?        @relation(fields: [senderId], references: [id], onDelete: SetNull)
+
+  @@index([conversationId, createdAt])
+}
+
+// ───────────────────────── Trust & safety ─────────────────────────
+
+enum DisputeReason {
+  NOT_RECEIVED
+  NOT_AS_DESCRIBED
+  DAMAGED
+  WITHDRAWAL
+  OTHER
+}
+
+enum DisputeStatus {
+  OPEN
+  ESCALATED
+  RESOLVED_REFUNDED
+  RESOLVED_REJECTED
+}
+
+model Dispute {
+  id            String           @id @default(cuid())
+  sellerOrderId String
+  openedById    String?
+  reason        DisputeReason
+  description   String
+  status        DisputeStatus    @default(OPEN)
+  refundCents   Int?
+  resolution    String?
+  resolvedAt    DateTime?
+  createdAt     DateTime         @default(now())
+  sellerOrder   SellerOrder      @relation(fields: [sellerOrderId], references: [id], onDelete: Cascade)
+  openedBy      User?            @relation(fields: [openedById], references: [id], onDelete: SetNull)
+  messages      DisputeMessage[]
+
+  @@index([status, createdAt])
+  @@index([sellerOrderId])
+}
+
+model DisputeMessage {
+  id        String   @id @default(cuid())
+  disputeId String
+  authorId  String?
+  body      String
+  createdAt DateTime @default(now())
+  dispute   Dispute  @relation(fields: [disputeId], references: [id], onDelete: Cascade)
+  author    User?    @relation(fields: [authorId], references: [id], onDelete: SetNull)
+}
+
+enum ReportTarget {
+  PRODUCT
+  SELLER
+  REVIEW
+}
+
+enum ReportStatus {
+  OPEN
+  ACTIONED
+  DISMISSED
+}
+
+/// Notice-and-action record (DSA art. 16).
+model Report {
+  id            String       @id @default(cuid())
+  targetType    ReportTarget
+  targetId      String
+  reason        String
+  details       String
+  reporterId    String?
+  reporterEmail String?
+  status        ReportStatus @default(OPEN)
+  decisionNote  String?
+  decidedAt     DateTime?
+  createdAt     DateTime     @default(now())
+  reporter      User?        @relation(fields: [reporterId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+}
+
+// ───────────────────────── Platform ─────────────────────────
+
+model SiteSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  targetType String?
+  targetId   String?
+  details    Json?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([targetType, targetId])
+}

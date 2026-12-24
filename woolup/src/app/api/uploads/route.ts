@@ -1,0 +1,28 @@
+import { translatorFor } from "@/i18n/server";
+import { UserError } from "@/lib/errors";
+import { getCurrentUser } from "@/server/auth";
+import { limitBy } from "@/server/rate-limit";
+import { MAX_UPLOAD_BYTES, mediaUrl, storeImage } from "@/server/storage";
+
+/** Receives one photo from a maker. Everything is re-encoded before it is stored. */
+export async function POST(request: Request) {
+  const user = await getCurrentUser();
+  const { t } = translatorFor(user?.locale ?? "en");
+  if (!user?.seller || user.seller.status !== "ACTIVE") return Response.json({ error: t("Log in to your shop to add photos.") }, { status: 401 });
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_UPLOAD_BYTES + 100_000) {
+    return Response.json({ error: t("This photo is larger than 12 MB. Choose a smaller one.") }, { status: 413 });
+  }
+  try {
+    await limitBy("upload", user.id, { limit: 200, seconds: 3600 });
+    const form = await request.formData();
+    const file = form.get("file");
+    if (!(file instanceof File)) throw new UserError("Choose a photo first.");
+    const visibility = form.get("visibility") === "private" ? "private" : "public";
+    const image = await storeImage(Buffer.from(await file.arrayBuffer()), { ownerId: user.seller.id, visibility });
+    return Response.json({ ...image, url: mediaUrl(image.key) });
+  } catch (error) {
+    if (error instanceof UserError) return Response.json({ error: t(error.message, error.vars) }, { status: 400 });
+    console.error("[upload]", error);
+    return Response.json({ error: t("The upload failed. Try again in a moment.") }, { status: 500 });
+  }
+}

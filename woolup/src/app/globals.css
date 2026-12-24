@@ -1,0 +1,195 @@
+@import "tailwindcss";
+
+/* Self-hosted: no request ever leaves for a third-party font server. */
+@font-face {
+  font-family: "Brygada 1918";
+  src: url("../fonts/brygada-1918-latin-ext-wght-normal.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Brygada 1918";
+  src: url("../fonts/brygada-1918-latin-wght-normal.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Brygada 1918";
+  src: url("../fonts/brygada-1918-latin-wght-italic.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Schibsted Grotesk";
+  src: url("../fonts/schibsted-grotesk-latin-ext-wght-normal.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Schibsted Grotesk";
+  src: url("../fonts/schibsted-grotesk-latin-wght-normal.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@theme {
+  --color-*: initial;
+  --color-white: #fff;
+  --color-ivory: #f9f4ea;
+  --color-cream: #f0e6d5;
+  --color-beige: #d9c7a9;
+  --color-terracotta: #a8492a;
+  --color-terracotta-dark: #873619;
+  --color-sage: #8b9779;
+  --color-moss: #47533d;
+  --color-charcoal: #2c2825;
+  --color-muted: #665e56;
+  --color-line: #dfd2bc;
+  --color-ochre: #b98a35;
+  --color-danger: #99281f;
+
+  --font-serif: "Brygada 1918", Georgia, "Times New Roman", serif;
+  --font-sans: "Schibsted Grotesk", "Helvetica Neue", Arial, sans-serif;
+
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+
+  --text-display: clamp(2.75rem, 1.5rem + 5.2vw, 5.75rem);
+  --text-display--line-height: 0.98;
+  --text-display--letter-spacing: -0.025em;
+  --text-title: clamp(2rem, 1.35rem + 2.6vw, 3.5rem);
+  --text-title--line-height: 1.06;
+  --text-title--letter-spacing: -0.018em;
+  --text-heading: clamp(1.45rem, 1.25rem + 0.8vw, 1.9rem);
+  --text-heading--line-height: 1.18;
+  --text-heading--letter-spacing: -0.01em;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 6rem;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-ivory font-sans text-[1.0625rem] leading-relaxed text-charcoal antialiased;
+  }
+  h1, h2, h3 {
+    @apply font-serif font-medium text-balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  ::selection {
+    @apply bg-terracotta text-white;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-moss);
+    outline-offset: 3px;
+  }
+  button:not(:disabled), [role="button"], summary, label:has(input[type="checkbox"], input[type="radio"]) {
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  /* A running stitch sewn just inside the edge, as on a garment label. */
+  .stitched {
+    position: relative;
+  }
+  .stitched::after {
+    content: "";
+    position: absolute;
+    inset: 4px;
+    border: 1.5px dashed currentColor;
+    opacity: 0.45;
+    border-radius: 2px;
+    pointer-events: none;
+  }
+
+  /* A single row of stockinette, used as the only divider on editorial pages. */
+  .stitch-row {
+    height: 12px;
+    background-color: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='12' viewBox='0 0 14 12'%3E%3Cpath d='M1.8 1.8 5.6 10M12.2 1.8 8.4 10' stroke='%23000' stroke-width='3' stroke-linecap='round' fill='none'/%3E%3C/svg%3E") 0 0 / 14px 12px repeat-x;
+  }
+
+  .field {
+    @apply w-full rounded-sm border border-[#a4937a] bg-white px-3.5 py-2.5 text-charcoal placeholder:text-muted/75;
+  }
+  .field[aria-invalid="true"] {
+    @apply border-danger;
+  }
+  select.field {
+    appearance: none;
+    padding-right: 2.5rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%232c2825' stroke-width='1.6'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.9rem center;
+  }
+
+  .prose-legal {
+    @apply max-w-[68ch];
+  }
+  .prose-legal h2 {
+    @apply mt-12 mb-3 text-heading;
+  }
+  .prose-legal h3 {
+    @apply mt-7 mb-2 font-sans text-base font-bold;
+  }
+  .prose-legal p, .prose-legal li {
+    @apply mb-3;
+  }
+  .prose-legal ul {
+    @apply list-disc pl-5;
+  }
+  .prose-legal a {
+    @apply underline underline-offset-4;
+  }
+}
+
+@utility link {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+  &:hover {
+    color: var(--color-terracotta);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* The one entrance on the site: the hero label being sewn onto the cloth. */
+@layer components {
+  .sewn-label {
+    position: relative;
+    box-shadow: 0 1px 0 #0001, 0 26px 50px -24px #2c282577;
+  }
+  .sewn-label::after {
+    content: "";
+    position: absolute;
+    inset: 9px;
+    border: 2px dashed var(--color-terracotta);
+    border-radius: 2px;
+    opacity: 0.75;
+    pointer-events: none;
+    animation: sew 1.5s 0.25s cubic-bezier(0.6, 0, 0.3, 1) backwards;
+  }
+  @keyframes sew {
+    from { clip-path: inset(0 100% 0 0); }
+    to { clip-path: inset(0 -2px 0 0); }
+  }
+}
