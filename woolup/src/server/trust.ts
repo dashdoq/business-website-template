@@ -1,6 +1,6 @@
 import type { DisputeReason, ReportTarget } from "@/generated/prisma/client";
 import { translatorFor } from "@/i18n/server";
-import { DAY } from "@/lib/dates";
+import { DAY, formatDate } from "@/lib/dates";
 import { env } from "@/lib/env";
 import { UserError } from "@/lib/errors";
 import { formatMoney } from "@/lib/money";
@@ -74,7 +74,7 @@ export async function withdraw(user: { id: string; name: string; email: string; 
   const statement = `I withdraw from the purchase of: ${so.items.map((i) => i.title).join(", ")}. Order ${so.order.number}.`;
   await openDispute(user, sellerOrderId, "WITHDRAWAL", note ? `${statement}\n\n${note}` : statement);
   const { t } = translatorFor(user.locale);
-  const time = new Intl.DateTimeFormat(user.locale, { dateStyle: "long", timeStyle: "long", timeZone: "Europe/Brussels" }).format(new Date());
+  const time = formatDate(new Date(), user.locale, true);
   await sendEmail(user.email, {
     subject: t("We received your withdrawal for order {number}", { number: so.order.number }),
     heading: t("We received your withdrawal"),

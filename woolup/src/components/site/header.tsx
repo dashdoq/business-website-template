@@ -97,7 +97,7 @@ async function MarketHeader() {
         </form>
       </Container>
       <nav aria-label={t("Categories")} className="hidden lg:block">
-        <Container className="flex h-11 items-center gap-7 text-[0.9688rem]">
+        <Container className="flex min-h-11 flex-wrap items-center gap-x-6 gap-y-1 pb-2.5 text-[0.9375rem] whitespace-nowrap xl:gap-x-7 xl:text-[0.9688rem]">
           {nav.map((item) => (
             <Link key={item.href} href={item.href} className="underline-offset-6 hover:underline">
               {item.label}

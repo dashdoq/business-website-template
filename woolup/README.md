@@ -86,4 +86,13 @@ The defaults assume user and password `woolup` on localhost. Otherwise set `TEST
 
 ## Images
 
-The knitted pictures are drawn stitch by stitch by `scripts/knit`. They are illustrations, belong to the project and are described on the site as illustrations. The fonts are Brygada 1918 and Schibsted Grotesk, both under the SIL Open Font License (see `src/fonts`).
+The knitted pictures are drawn stitch by stitch by `scripts/knit`. They are illustrations, belong to the project and are described on the site as illustrations.
+
+To use real photographs, which will make the site warmer still:
+
+- **Landing page:** replace `public/images/hero.webp` (2000 × 1500, subject on the right, because the text covers the lower left) and `public/images/making.webp` (1400 × 1500), and adapt the `alt` texts in `src/components/landing/landing.tsx`.
+- **Marketplace homepage:** upload a picture under **Admin > Homepage**.
+- **Shared links:** run `npm run images:social` afterwards.
+
+Only use pictures you have the rights to. If people can be recognised, you need their permission too.
+ The fonts are Brygada 1918 and Schibsted Grotesk, both under the SIL Open Font License (see `src/fonts`).
