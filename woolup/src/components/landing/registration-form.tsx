@@ -57,7 +57,7 @@ export function RegistrationForm({ countries, formToken, turnstileKey, nonce }: 
       </div>
       <SelectField name="country" label={t("Country you live in")} placeholder={t("Choose a country")} options={countries} value={country} onChange={(e) => setCountry(e.target.value)} autoComplete="country" required />
       <ChoiceGroup name="products[]" legend={t("What do you knit?")} hint={t("Choose everything that fits.")} options={DEFAULT_CATEGORIES.map((c) => ({ value: c.slug, label: t(c.name) }))} />
-      <TextField name="link" label={t("Instagram or portfolio")} optional placeholder="@yourname" />
+      <TextField name="link" label={t("Instagram or portfolio")} optional placeholder={t("@yourname")} />
       <TextArea name="introduction" label={t("A few words about you and your knitting")} optional maxLength={1000} placeholder={t("Who taught you, what you love making, how long you've been at it…")} />
       <div className="space-y-4">
         <CheckboxField

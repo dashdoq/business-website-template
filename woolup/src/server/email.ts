@@ -2,16 +2,17 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Resend } from "resend";
 import { env, isProduction } from "@/lib/env";
+import { localizeLinks } from "./site-url";
 
 export type EmailContent = {
+  /** Language of the reader. Links to our own pages open in it too. */
+  locale: string;
   subject: string;
   heading: string;
   /** Plain text paragraphs. They are escaped, so user content is safe here. */
   paragraphs: string[];
   button?: { label: string; url: string };
   footer?: string;
-  /** One-click unsubscribe address, for marketing mail only. */
-  unsubscribeUrl?: string;
 };
 
 const escapeHtml = (s: string) =>
@@ -20,9 +21,12 @@ const escapeHtml = (s: string) =>
 const withBreaks = (s: string) => escapeHtml(s).replace(/\n/g, "<br>");
 
 export function renderEmail(content: EmailContent): { html: string; text: string } {
-  const { heading, paragraphs, button, footer } = content;
+  const { heading, locale } = content;
+  const paragraphs = content.paragraphs.map((p) => localizeLinks(p, locale));
+  const button = content.button && { ...content.button, url: localizeLinks(content.button.url, locale) };
+  const footer = content.footer && localizeLinks(content.footer, locale);
   const html = `<!doctype html>
-<html><body style="margin:0;background:#F7F1E6;color:#2C2825;font-family:'Helvetica Neue',Arial,sans-serif">
+<html lang="${escapeHtml(locale)}"><body style="margin:0;background:#F7F1E6;color:#2C2825;font-family:'Helvetica Neue',Arial,sans-serif">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:40px 20px">
 <table role="presentation" width="100%" style="max-width:540px" cellpadding="0" cellspacing="0">
 <tr><td style="font-family:Georgia,serif;font-size:28px;font-weight:bold;color:#A8492A;padding-bottom:24px">woolup</td></tr>
@@ -36,11 +40,9 @@ ${
     : ""
 }
 </td></tr>
-<tr><td style="border-top:1px solid #E3D8C4;padding-top:20px;font-size:13px;line-height:1.5;color:#6B635B">${withBreaks(footer ?? "")}${
-    content.unsubscribeUrl ? `<br><a href="${escapeHtml(content.unsubscribeUrl)}" style="color:#6B635B">Unsubscribe</a>` : ""
-  }</td></tr>
+<tr><td style="border-top:1px solid #E3D8C4;padding-top:20px;font-size:13px;line-height:1.5;color:#6B635B">${withBreaks(footer ?? "")}</td></tr>
 </table></td></tr></table></body></html>`;
-  const text = [heading, ...paragraphs, button && `${button.label}: ${button.url}`, footer, content.unsubscribeUrl && `Unsubscribe: ${content.unsubscribeUrl}`]
+  const text = [heading, ...paragraphs, button && `${button.label}: ${button.url}`, footer]
     .filter(Boolean)
     .join("\n\n");
   return { html, text };
@@ -64,7 +66,6 @@ export async function sendEmail(to: string, content: EmailContent): Promise<bool
         subject: content.subject,
         html,
         text,
-        headers: content.unsubscribeUrl ? { "List-Unsubscribe": `<${content.unsubscribeUrl}>` } : undefined,
       });
       if (error) throw new Error(error.message);
       return true;

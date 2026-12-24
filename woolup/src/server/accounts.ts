@@ -65,6 +65,7 @@ export async function sendVerification(user: { id: string; email: string; name: 
   const token = await issueToken(user.id, "EMAIL_VERIFY", new Date(Date.now() + 3 * DAY));
   const { t } = translatorFor(user.locale);
   await sendEmail(user.email, {
+    locale: user.locale,
     subject: t("Confirm your email address"),
     heading: t("Welcome, {name}", { name: user.name }),
     paragraphs: [t("Confirm your address so that we can send you order updates. The link works for 3 days.")],
@@ -86,6 +87,7 @@ export async function requestPasswordReset(email: string) {
   const token = await issueToken(user.id, "PASSWORD_RESET", minutesFromNow(60));
   const { t } = translatorFor(user.locale);
   await sendEmail(user.email, {
+    locale: user.locale,
     subject: t("Choose a new password"),
     heading: t("Choose a new password"),
     paragraphs: [

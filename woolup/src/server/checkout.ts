@@ -238,6 +238,7 @@ export async function markOrderPaid(orderId: string, payment: Payment = {}): Pro
 
   const { t } = translatorFor(paid.buyer?.locale ?? "en");
   await sendEmail(paid.email, {
+    locale: paid.buyer?.locale ?? "en",
     subject: t("Your order {number} is confirmed", { number: paid.number }),
     heading: t("Thank you, {name}", { name: paid.buyer?.name ?? paid.shipName }),
     paragraphs: [
@@ -254,6 +255,7 @@ export async function markOrderPaid(orderId: string, payment: Payment = {}): Pro
   for (const so of paid.sellerOrders) {
     const s = translatorFor(so.seller.user.locale).t;
     await sendEmail(so.seller.user.email, {
+      locale: so.seller.user.locale,
       subject: s("You sold something on woolup"),
       heading: s("You have a new order"),
       paragraphs: [so.items.map((i) => `${i.quantity} × ${i.title}, ${i.size}`).join("\n"), s("Everything you need to pack and send it is in your shop.")],
@@ -271,6 +273,7 @@ async function refundLatePayment(orderId: string, paymentIntentId: string | unde
   await db.order.update({ where: { id: orderId }, data: { stripePaymentIntentId: paymentIntentId } });
   const { t } = translatorFor(order.buyer?.locale ?? "en");
   await sendEmail(order.email, {
+    locale: order.buyer?.locale ?? "en",
     subject: t("We refunded your payment"),
     heading: t("Your payment arrived too late"),
     paragraphs: [t("The time to pay for order {number} had run out, so the pieces were released. We've refunded the full amount. We're sorry about that.", { number: order.number })],

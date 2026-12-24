@@ -53,6 +53,7 @@
   "{value} from {count} review": "",
   "{value} from {count} reviews": "",
   "{value} from {count} reviews|many": "",
+  "@yourname": "@iltuonome",
   "0–3 months": "",
   "12–18 months": "",
   "18–24 months": "",

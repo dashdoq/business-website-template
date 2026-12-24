@@ -30,7 +30,7 @@ describe("newsletter", () => {
     await confirmSubscription(param(second!.url, "token"));
     expect(await mine()).toMatchObject([{ source: "Registered maker", name: "Nora" }]);
 
-    const link = unsubscribeUrl((await mine())[0]!.id);
+    const link = unsubscribeUrl((await mine())[0]!.id, "en");
     expect(await newsletterCsv()).toContain(link);
     expect(await unsubscribe(param(link, "id"), "wrong")).toBe(false);
     expect(await mine()).toHaveLength(1);

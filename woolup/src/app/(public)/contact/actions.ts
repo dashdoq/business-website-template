@@ -22,6 +22,7 @@ export async function sendContactMessage(_: FormState, form: FormData): Promise<
     await assertHuman(form);
     await limitByClient("contact", { limit: 5, seconds: 3600 });
     const sent = await sendEmail(env().SUPPORT_EMAIL, {
+      locale: "en",
       subject: `Contact form: ${input.name}`,
       heading: `Message from ${input.name}`,
       paragraphs: [`Reply to: ${input.email}`, input.message],

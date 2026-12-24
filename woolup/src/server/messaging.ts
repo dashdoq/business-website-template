@@ -46,6 +46,7 @@ async function addMessage(conversationId: string, senderId: string, body: string
   const from = fromBuyer ? conversation.buyer.name : conversation.seller.shopName;
   const { t } = translatorFor(to.locale);
   await sendEmail(to.email, {
+    locale: to.locale,
     subject: t("New message from {name}", { name: from }),
     heading: t("{name} wrote to you", { name: from }),
     paragraphs: [body.length > 400 ? `${body.slice(0, 400)}…` : body],

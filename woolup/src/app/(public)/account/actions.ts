@@ -73,6 +73,7 @@ export async function changeEmail(_: FormState, form: FormData): Promise<FormSta
     await sendVerification({ ...user, email });
     const { t } = translatorFor(user.locale);
     await sendEmail(user.email, {
+      locale: user.locale,
       subject: t("Your email address was changed"),
       heading: t("Your email address was changed"),
       paragraphs: [t("Your woolup account now uses a different email address. If that wasn't you, reply to this email right away.")],

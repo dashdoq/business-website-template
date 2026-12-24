@@ -71,6 +71,7 @@ export async function register(input: PreRegistrationInput, locale: string): Pro
 
   const { t } = translatorFor(locale);
   await sendEmail(input.email, {
+    locale,
     subject: t("Confirm your place as a founding maker"),
     heading: t("Hello {name}, one last step", { name: input.firstName }),
     paragraphs: [
@@ -85,6 +86,7 @@ export async function register(input: PreRegistrationInput, locale: string): Pro
 async function sendAlreadyRegistered(email: string, name: string, id: string, locale: string) {
   const { t } = translatorFor(locale);
   await sendEmail(email, {
+    locale,
     subject: t("You're already on the list"),
     heading: t("Good news, {name}: you're already registered", { name }),
     paragraphs: [
@@ -112,6 +114,7 @@ export async function confirm(token: string) {
   if (count) {
     const { t } = translatorFor(registration.locale);
     await sendEmail(registration.email, {
+      locale: registration.locale,
       subject: t("Welcome, founding maker"),
       heading: t("Welcome to woolup, {name}", { name: registration.firstName }),
       paragraphs: [
@@ -200,6 +203,7 @@ export async function invite(ids: string[] | "all-confirmed", actorId: string): 
     });
     const { t } = translatorFor(registration.locale);
     const delivered = await sendEmail(registration.email, {
+      locale: registration.locale,
       subject: t("Your woolup shop is ready to open"),
       heading: t("{name}, it's time to open your shop", { name: registration.firstName }),
       paragraphs: [

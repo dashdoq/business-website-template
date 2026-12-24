@@ -18,6 +18,7 @@ import { parseForm, runAction, type Success } from "@/server/run-action";
 import { legalSchema, profileSchema, requestVerification, updateLegal, updateProfile } from "@/server/sellers";
 import { saveShippingProfile, shippingSchema } from "@/server/shipping";
 import { replyToReview, resolveDispute } from "@/server/trust";
+import { getLocale } from "@/i18n/server";
 
 type ActiveSeller = Awaited<ReturnType<typeof requireActiveSeller>>;
 
@@ -186,7 +187,7 @@ export async function connectStripe(): Promise<FormState> {
       accountId = await createConnectedAccount({ email: user.email, country: profile.country, trader: profile.sellerType === "TRADER", sellerId: seller.id });
       await db.sellerProfile.update({ where: { id: seller.id }, data: { stripeAccountId: accountId } });
     }
-    return { redirectTo: await createOnboardingLink(accountId) };
+    return { redirectTo: await createOnboardingLink(accountId, await getLocale()) };
   });
 }
 

@@ -24,6 +24,7 @@ export async function createReview(user: { id: string; name: string }, orderItem
   await refreshSellerStanding(seller.id);
   const { t } = translatorFor(seller.user.locale);
   await sendEmail(seller.user.email, {
+    locale: seller.user.locale,
     subject: t("You have a new review"),
     heading: t("{name} reviewed “{title}”", { name: user.name.split(" ")[0]!, title: item.title }),
     paragraphs: [t("{rating} out of 5", { rating }), body],
@@ -53,12 +54,13 @@ export async function openDispute(user: { id: string }, sellerOrderId: string, r
   });
   const { t } = translatorFor(so.seller.user.locale);
   await sendEmail(so.seller.user.email, {
+    locale: so.seller.user.locale,
     subject: t("A buyer reported a problem"),
     heading: t("There is a problem with an order"),
     paragraphs: [description, t("Reply to the buyer as soon as you can. Most problems are solved with one friendly message.")],
     button: { label: t("Open the order"), url: `${env().APP_URL}/dashboard/orders/${sellerOrderId}` },
   });
-  await sendEmail(env().SUPPORT_EMAIL, { subject: "New dispute", heading: "A buyer opened a dispute", paragraphs: [reason, description], button: { label: "Open disputes", url: `${env().APP_URL}/admin/disputes` } });
+  await sendEmail(env().SUPPORT_EMAIL, { locale: "en", subject: "New dispute", heading: "A buyer opened a dispute", paragraphs: [reason, description], button: { label: "Open disputes", url: `${env().APP_URL}/admin/disputes` } });
 }
 
 /** The maker's money waits until the problem is settled, unless it was already paid out. */
@@ -79,6 +81,7 @@ export async function withdraw(user: { id: string; name: string; email: string; 
   const { t } = translatorFor(user.locale);
   const time = formatDate(new Date(), user.locale, true);
   await sendEmail(user.email, {
+    locale: user.locale,
     subject: t("We received your withdrawal for order {number}", { number: so.order.number }),
     heading: t("We received your withdrawal"),
     paragraphs: [
@@ -105,7 +108,7 @@ export async function addDisputeMessage(user: { id: string; role: string }, disp
   for (const target of targets) {
     if (!target) continue;
     const { t } = translatorFor(target.user.locale);
-    await sendEmail(target.user.email, { subject: t("New reply about a reported problem"), heading: t("There is a new reply"), paragraphs: [body], button: { label: t("Read and reply"), url: `${env().APP_URL}${target.url}` } });
+    await sendEmail(target.user.email, { locale: target.user.locale, subject: t("New reply about a reported problem"), heading: t("There is a new reply"), paragraphs: [body], button: { label: t("Read and reply"), url: `${env().APP_URL}${target.url}` } });
   }
 }
 
@@ -116,7 +119,7 @@ export async function escalateDispute(user: { id: string }, disputeId: string): 
     data: { status: "ESCALATED" },
   });
   if (!count) throw new UserError("This problem report can't be passed on anymore.");
-  await sendEmail(env().SUPPORT_EMAIL, { subject: "Dispute needs a decision", heading: "A dispute was passed on to woolup", paragraphs: ["The buyer and the maker couldn't agree."], button: { label: "Open disputes", url: `${env().APP_URL}/admin/disputes` } });
+  await sendEmail(env().SUPPORT_EMAIL, { locale: "en", subject: "Dispute needs a decision", heading: "A dispute was passed on to woolup", paragraphs: ["The buyer and the maker couldn't agree."], button: { label: "Open disputes", url: `${env().APP_URL}/admin/disputes` } });
 }
 
 /**
@@ -154,6 +157,7 @@ async function settleDispute(dispute: { id: string; sellerOrderId: string }, inp
     if (!person.user) continue;
     const { t } = translatorFor(person.user.locale);
     await sendEmail(person.user.email, {
+      locale: person.user.locale,
       subject: t("The reported problem is settled"),
       heading: input.refundCents ? t("{amount} was refunded to the buyer", { amount: formatMoney(input.refundCents, person.user.locale) }) : t("The order stands without a refund"),
       paragraphs: [input.note, t("If you disagree with this decision, reply to this email and a person will look at it again. Your legal rights are not affected.")],
@@ -182,6 +186,7 @@ export async function openChargeback(paymentIntentId: string, evidenceDue: Date 
     if (!opened) continue;
     const { t } = translatorFor(so.seller.user.locale);
     await sendEmail(so.seller.user.email, {
+      locale: so.seller.user.locale,
       subject: t("A buyer's bank is questioning a payment"),
       heading: t("Please send us your proof"),
       paragraphs: [
@@ -193,6 +198,7 @@ export async function openChargeback(paymentIntentId: string, evidenceDue: Date 
   }
   if (order) {
     await sendEmail(env().SUPPORT_EMAIL, {
+      locale: "en",
       subject: `Chargeback on order ${order.number}`,
       heading: "A bank is taking a payment back",
       paragraphs: ["Answer it in the Stripe dashboard, with the maker's proof of postage and the messages.", ...(evidenceDue ? [`Stripe needs it before ${formatDate(evidenceDue, "en", true)}.`] : [])],
@@ -219,6 +225,7 @@ export async function closeChargeback(paymentIntentId: string, amountCents: numb
 export async function createReport(input: { targetType: ReportTarget; targetId: string; reason: string; details: string; reporterId: string | null; reporterEmail: string }): Promise<void> {
   const report = await db.report.create({ data: input });
   await sendEmail(input.reporterEmail, {
+    locale: "en",
     subject: "We received your report",
     heading: "Thank you for telling us",
     paragraphs: ["We'll look at it and let you know what we decide.", `Your reference is ${report.id}.`],
@@ -243,6 +250,7 @@ export async function decideReport(id: string, action: "ACTIONED" | "DISMISSED",
   await audit({ actorId, action: `report.${action.toLowerCase()}`, target: ["report", id], details: { note } });
   if (report.reporterEmail) {
     await sendEmail(report.reporterEmail, {
+      locale: "en",
       subject: "Our decision about your report",
       heading: action === "ACTIONED" ? "We took action" : "We didn't find a problem",
       paragraphs: [note, "A person reviewed your report. If you disagree, reply to this email within six months and someone else will look at it again. You can also go to a certified dispute settlement body or a court."],
@@ -252,6 +260,7 @@ export async function decideReport(id: string, action: "ACTIONED" | "DISMISSED",
 
 /** The maker always gets the reason and how to object (DSA article 17). */
 const statementOfReasons = (what: string, reason: string) => ({
+  locale: "en",
   subject: `Our decision about ${what}`,
   heading: `We restricted ${what}`,
   paragraphs: [
@@ -268,7 +277,7 @@ export async function moderateProduct(id: string, remove: boolean, reason: strin
   await audit({ actorId, action: remove ? "product.removed" : "product.restored", target: ["product", id], details: { reason } });
   await sendEmail(product.seller.user.email, remove
     ? statementOfReasons(`your listing “${product.title}”`, reason)
-    : { subject: "Your listing is restored", heading: `“${product.title}” is available again`, paragraphs: ["We reviewed our decision and lifted the restriction. The piece is paused; publish it again whenever you like."], button: { label: "Go to my products", url: `${env().APP_URL}/dashboard/products` } });
+    : { locale: "en", subject: "Your listing is restored", heading: `“${product.title}” is available again`, paragraphs: ["We reviewed our decision and lifted the restriction. The piece is paused; publish it again whenever you like."], button: { label: "Go to my products", url: `${env().APP_URL}/dashboard/products` } });
 }
 
 export async function suspendSeller(id: string, suspend: boolean, reason: string, actorId: string): Promise<void> {
@@ -276,14 +285,14 @@ export async function suspendSeller(id: string, suspend: boolean, reason: string
   if (!seller) throw new UserError("This shop no longer exists.");
   await db.sellerProfile.update({ where: { id }, data: { status: suspend ? "SUSPENDED" : "ACTIVE", ...(suspend ? { featuredAt: null } : {}) } });
   await audit({ actorId, action: suspend ? "seller.suspended" : "seller.reinstated", target: ["seller", id], details: { reason } });
-  await sendEmail(seller.user.email, suspend ? statementOfReasons("your shop", reason) : { subject: "Your shop is open again", heading: "Your shop is visible again", paragraphs: ["We lifted the suspension. Thank you for your patience."] });
+  await sendEmail(seller.user.email, suspend ? statementOfReasons("your shop", reason) : { locale: "en", subject: "Your shop is open again", heading: "Your shop is visible again", paragraphs: ["We lifted the suspension. Thank you for your patience."] });
 }
 
 /** Raising the session version logs the person out everywhere. A shop they have disappears along with them. */
 export async function suspendUser(id: string, suspend: boolean, reason: string, actorId: string): Promise<void> {
   const user = await db.user.update({ where: { id }, data: { suspendedAt: suspend ? new Date() : null, suspendedReason: suspend ? reason : null, sessionVersion: { increment: 1 } } });
   await audit({ actorId, action: suspend ? "user.suspended" : "user.reinstated", target: ["user", id], details: { reason } });
-  await sendEmail(user.email, suspend ? statementOfReasons("your account", reason) : { subject: "Your account is open again", heading: "You can log in again", paragraphs: ["We lifted the suspension. Thank you for your patience."] });
+  await sendEmail(user.email, suspend ? statementOfReasons("your account", reason) : { locale: "en", subject: "Your account is open again", heading: "You can log in again", paragraphs: ["We lifted the suspension. Thank you for your patience."] });
 }
 
 export async function hideReview(id: string, hide: boolean, actorId: string): Promise<void> {

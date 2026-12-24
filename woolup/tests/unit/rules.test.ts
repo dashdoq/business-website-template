@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createTranslator } from "@/i18n/translate";
-import { splitLocale } from "@/i18n/config";
+import { catalogues } from "@/i18n/catalogues";
+import { LOCALES, splitLocale } from "@/i18n/config";
 import { EU_COUNTRIES } from "@/lib/countries";
 import { commissionFor, formatMoney, parseEuros } from "@/lib/money";
 import { quoteShipping } from "@/lib/shipping";
@@ -8,6 +9,7 @@ import { slugify } from "@/lib/slug";
 import { earnedBadges } from "@/server/badges";
 import { createOrderNumber, decrypt, encrypt, hashPassword, sign, signatureMatches, verifyPassword } from "@/server/crypto";
 import { isPathOpen } from "@/server/launch-paths";
+import { renderEmail } from "@/server/email";
 import { createFormToken, judge } from "@/server/spam";
 import { keyOwner, isValidKey } from "@/server/storage";
 
@@ -97,6 +99,26 @@ describe("languages", () => {
     expect(tn(1, { one: "{count} piece", other: "{count} pieces" })).toBe("1 piece");
   });
   it("treats unknown prefixes as normal paths", () => expect(splitLocale("/shop")).toEqual({ locale: "en", path: "/shop" }));
+  it("keeps every {placeholder} in the translations", () => {
+    const names = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
+    for (const [locale, texts] of Object.entries(catalogues)) {
+      for (const [key, text] of Object.entries(texts)) if (text) expect({ locale, key, names: names(text) }).toEqual({ locale, key, names: names(key) });
+    }
+  });
+  it("opens links from emails in the reader's language, once that language is switched on", () => {
+    const mail = () => renderEmail({ locale: "nl", subject: "", heading: "", paragraphs: ["Lees http://localhost:3000/withdrawal. En http://localhost:3000/nl/shop"], button: { label: "Ga", url: "http://localhost:3000/join/confirm?token=a" } }).text;
+    const dutch = LOCALES.find((l) => l.code === "nl")! as { enabled: boolean };
+    const before = dutch.enabled;
+    try {
+      dutch.enabled = false;
+      expect(mail()).toContain("localhost:3000/join/confirm?token=a");
+      dutch.enabled = true;
+      expect(mail()).toContain("localhost:3000/nl/join/confirm?token=a");
+      expect(mail()).toContain("localhost:3000/nl/withdrawal. En http://localhost:3000/nl/shop");
+    } finally {
+      dutch.enabled = before;
+    }
+  });
   it("covers all 27 member states", () => expect(new Set(EU_COUNTRIES).size).toBe(27));
   it("makes readable addresses from any European name", () => expect(slugify("Žofie's Šály & Čepice ßöł")).toMatch(/^[a-z0-9-]+$/));
 });

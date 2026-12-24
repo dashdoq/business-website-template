@@ -55,7 +55,7 @@ export async function SiteFooter() {
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-ivory/15 py-6 text-[0.9375rem] text-ivory/75">
         <p>© {new Date().getFullYear()} woolup</p>
         {locales.length > 1 && (
-          <ul className="flex gap-4" aria-label={t("Language")}>
+          <ul className="flex flex-wrap gap-x-4 gap-y-2" aria-label={t("Language")}>
             {locales.map((l) => (
               <li key={l.code}>
                 <a href={withLocale(l.code, path)} hrefLang={l.code} lang={l.code} aria-current={l.code === locale || undefined} className="hover:underline aria-[current]:font-bold">

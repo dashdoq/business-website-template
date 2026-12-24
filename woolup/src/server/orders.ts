@@ -52,6 +52,7 @@ async function notifyBuyer(so: SellerOrderDetails, build: (t: ReturnType<typeof 
   const locale = so.order.buyer?.locale ?? "en";
   const { t } = translatorFor(locale);
   await sendEmail(so.order.buyer?.email ?? so.order.email, {
+    locale,
     ...build(t, (c) => formatMoney(c, locale)),
     button: { label: t("View my order"), url: `${env().APP_URL}/account/orders/${so.order.number}` },
   });
@@ -109,6 +110,7 @@ export async function completeOrder(id: string, how: "RECEIVED" | "AUTO_COMPLETE
   const { t } = translatorFor(user.locale);
   const { payoutStatus } = await db.sellerOrder.findUniqueOrThrow({ where: { id }, select: { payoutStatus: true } });
   await sendEmail(user.email, {
+    locale: user.locale,
     subject: t("Order {number} is complete", { number: so.order.number }),
     heading: t("{amount} is yours", { amount: formatMoney(payoutFor(so), user.locale) }),
     paragraphs: [payoutStatus === "PAID" ? t("The buyer has your parcel and we've transferred your share.") : t("The buyer has your parcel. We transfer your share as soon as your payout account is ready.")],
@@ -151,6 +153,7 @@ export async function refundByAdmin(id: string, amountCents: number, note: strin
   }));
   const { t, locale } = { ...translatorFor(so.seller.user.locale), locale: so.seller.user.locale };
   await sendEmail(so.seller.user.email, {
+    locale: so.seller.user.locale,
     subject: t("An order was refunded"),
     heading: t("{amount} was refunded to the buyer", { amount: formatMoney(amountCents, locale) }),
     paragraphs: [note, ...(so.status === "CANCELLED" ? [t("The order is cancelled. Please don't send it anymore.")] : [])],

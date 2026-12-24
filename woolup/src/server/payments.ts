@@ -2,6 +2,7 @@ import Stripe from "stripe";
 import type { PaymentProvider } from "@/generated/prisma/client";
 import { env, isProduction } from "@/lib/env";
 import { UserError } from "@/lib/errors";
+import { siteUrl } from "./site-url";
 
 /**
  * Money movement, and nothing else. Buyers pay the platform once ("separate charges and
@@ -25,7 +26,6 @@ export function paymentProvider(): PaymentProvider {
 export type PaymentLine = { name: string; unitCents: number; quantity: number };
 
 export async function createCheckoutSession(input: { orderId: string; orderNumber: string; email: string; lines: PaymentLine[]; expiresAt: Date; locale: string }): Promise<{ id: string; url: string }> {
-  const base = env().APP_URL;
   const session = await stripe().checkout.sessions.create(
     {
       mode: "payment",
@@ -38,8 +38,8 @@ export async function createCheckoutSession(input: { orderId: string; orderNumbe
       payment_intent_data: { transfer_group: input.orderId, description: `woolup ${input.orderNumber}`, metadata: { orderId: input.orderId } },
       expires_at: Math.floor(input.expiresAt.getTime() / 1000),
       locale: input.locale as Stripe.Checkout.SessionCreateParams.Locale,
-      success_url: `${base}/checkout/success?order=${input.orderNumber}`,
-      cancel_url: `${base}/checkout/cancelled?order=${input.orderNumber}`,
+      success_url: siteUrl(`/checkout/success?order=${input.orderNumber}`, input.locale),
+      cancel_url: siteUrl(`/checkout/cancelled?order=${input.orderNumber}`, input.locale),
     },
     { idempotencyKey: `checkout-${input.orderId}` },
   );
@@ -121,13 +121,12 @@ export async function createConnectedAccount(input: { email: string; country: st
   return account.id;
 }
 
-export async function createOnboardingLink(accountId: string): Promise<string> {
-  const base = env().APP_URL;
+export async function createOnboardingLink(accountId: string, locale: string): Promise<string> {
   const link = await stripe().accountLinks.create({
     account: accountId,
     type: "account_onboarding",
-    refresh_url: `${base}/dashboard/earnings?onboarding=retry`,
-    return_url: `${base}/dashboard/earnings?onboarding=done`,
+    refresh_url: siteUrl("/dashboard/earnings?onboarding=retry", locale),
+    return_url: siteUrl("/dashboard/earnings?onboarding=done", locale),
     // Also collects the identity details needed later, in one go.
     collection_options: { fields: "eventually_due" },
   });

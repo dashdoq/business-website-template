@@ -173,6 +173,7 @@ export async function requestVerification(sellerId: string, statement: string, e
   if (evidenceKeys.length < 2) throw new UserError("Add at least two photos of work in progress.");
   await db.verificationRequest.create({ data: { sellerId, statement, evidenceKeys } });
   await sendEmail(env().SUPPORT_EMAIL, {
+    locale: "en",
     subject: `Verification request: ${seller.shopName}`,
     heading: "A maker asked to be verified",
     paragraphs: [`${seller.shopName} sent evidence for review.`],
@@ -192,6 +193,7 @@ export async function decideVerification(id: string, approve: boolean, note: str
   await refreshSellerStanding(request.sellerId);
   await audit({ actorId, action: approve ? "verification.approved" : "verification.rejected", target: ["seller", request.sellerId], details: { note } });
   await sendEmail(request.seller.user.email, {
+    locale: "en",
     subject: approve ? "You're a Verified Maker" : "About your verification request",
     heading: approve ? "The Verified Maker badge is yours" : "We couldn't verify your shop yet",
     paragraphs: [

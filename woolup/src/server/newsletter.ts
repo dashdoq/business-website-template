@@ -4,8 +4,9 @@ import { createToken, hashToken, sign, signatureMatches } from "./crypto";
 import { db } from "./db";
 import { sendEmail } from "./email";
 import { toCsv } from "./preregistration";
+import { siteUrl } from "./site-url";
 
-export const unsubscribeUrl = (id: string) => `${env().APP_URL}/newsletter/unsubscribe?id=${id}&key=${sign("newsletter", id)}`;
+export const unsubscribeUrl = (id: string, locale: string) => siteUrl(`/newsletter/unsubscribe?id=${id}&key=${sign("newsletter", id)}`, locale);
 
 export async function requestSubscription(email: string, locale: string): Promise<void> {
   const existing = await db.newsletterSubscriber.findUnique({ where: { email } });
@@ -18,6 +19,7 @@ export async function requestSubscription(email: string, locale: string): Promis
   });
   const { t } = translatorFor(locale);
   await sendEmail(email, {
+    locale,
     subject: t("Confirm your subscription"),
     heading: t("Would you like our letters?"),
     paragraphs: [t("Confirm that you want new pieces and maker stories from woolup, about once a month. If this wasn't you, ignore this email and nothing happens.")],
@@ -60,7 +62,7 @@ export async function newsletterAudience() {
 export async function newsletterCsv(): Promise<string> {
   return toCsv([
     ["Email", "Name", "Language", "Agreed through", "Agreed at", "Unsubscribe link"],
-    ...(await newsletterAudience()).map((p) => [p.email, p.name, p.locale, p.source, p.since.toISOString(), unsubscribeUrl(p.id)]),
+    ...(await newsletterAudience()).map((p) => [p.email, p.name, p.locale, p.source, p.since.toISOString(), unsubscribeUrl(p.id, p.locale)]),
   ]);
 }
 
